@@ -1,0 +1,39 @@
+name: Preços do Mercado Livre
+
+# Confere os preços nas lojas oficiais do Mercado Livre 3 vezes por dia
+# (7h, 12h e 17h de Brasília). Repositório público: minutos grátis ilimitados.
+on:
+  schedule:
+    - cron: "41 10,15,20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ml-precos
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Conferir preços nas lojas oficiais
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python ml_precos.py
+      - name: Guardar
+        run: |
+          git config user.name "robo-lella"
+          git config user.email "robo-lella@users.noreply.github.com"
+          git add precos_ml.json precos_ml.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Preços do Mercado Livre conferidos"
+          for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
+      - name: Avisar o CDN
+        run: curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/precos_ml.js" | head -c 300; echo

@@ -206,9 +206,9 @@ def aplicar_atual(todos: list) -> tuple[list, set]:
         em = datetime.fromisoformat(dados["em"].replace("Z", "+00:00"))
         atual = dados["itens"]
     except Exception:
-        return todos, set()
+        return precos_ml_agora(todos), set()
     if datetime.now(timezone.utc) - em > timedelta(hours=12):
-        return todos, set()     # lista antiga: não confia pra tirar ninguém
+        return precos_ml_agora(todos), set()     # lista antiga: não confia pra tirar ninguém
     ficam, sair = [], set()
     for par in todos:
         a = atual.get(par[1].get("id"))
@@ -218,7 +218,34 @@ def aplicar_atual(todos: list) -> tuple[list, set]:
         if a.get("story"):
             par[1]["story"] = a["story"]
         ficam.append(par)
-    return ficam, sair
+    return precos_ml_agora(ficam), sair
+
+
+def _preco_legenda(t: str):
+    m = re.search(r"Por\s*(?:<b>|\*)?\s*R\$\s*([\d.]+,\d{2})", str(t or ""))
+    return float(m.group(1).replace(".", "").replace(",", ".")) if m else None
+
+
+def precos_ml_agora(todos: list) -> list:
+    """Mercado Livre: usa a conferência das lojas oficiais (precos_ml.json, feita 3x por dia).
+    Mesmo preço do post = conta como conferido agora. Preço diferente = o post fica de fora
+    (sai com o preço certo depois que o painel atualizar)."""
+    try:
+        precos = json.loads((Path(__file__).parent / "precos_ml.json").read_text())["precos"]
+    except Exception:
+        return todos
+    for par in todos:
+        it = par[1]
+        pr = precos.get(it.get("id")) if it.get("loja") == "mercadolivre" else None
+        if not pr:
+            continue
+        atual = _preco_legenda(it.get("legenda"))
+        if atual is not None and abs(atual - pr["preco"]) < 0.01:
+            if str(pr["conferido_em"]) > str(it.get("conferido") or ""):
+                it["conferido"] = pr["conferido_em"]
+        else:
+            it["conferido"] = None      # preço mudou: não posta com o preço errado
+    return todos
 
 
 def escolher(todos: list, quantas: int, ultimos: list) -> list:
