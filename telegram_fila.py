@@ -174,7 +174,7 @@ def sem_repeticao(todos: list, hist: dict) -> list:
 
 def variar_frase(texto: str, hist: dict) -> str:
     """Se a frase de abertura foi usada nos últimos posts, troca por outra (genérica, sempre verdadeira)."""
-    texto = re.sub(r"🛍️?(?=\S)", "🛍️ ", str(texto))          # espaço depois da sacolinha
+    texto = re.sub("\U0001F6CD\uFE0F?(?![\\s\uFE0F])", "\U0001F6CD\uFE0F ", str(texto))   # espaço depois da sacolinha
     linhas = texto.split("\n")
     if linhas and linhas[0].strip().startswith("🛍"):       # post sem frase de abertura: ganha uma
         linhas = [random.choice(FRASES_LIVRES), ""] + linhas
