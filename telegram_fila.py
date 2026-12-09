@@ -194,6 +194,28 @@ def lembrar(hist: dict, item: dict):
         hist["nomes"] = dict(sorted(hist["nomes"].items(), key=lambda x: x[1])[-3000:])
 
 
+def aplicar_atual(todos: list) -> tuple[list, set]:
+    """Troca texto/preço guardados na fila pelos de agora; tira o que não está mais aprovado."""
+    from datetime import datetime, timedelta, timezone
+    arq = PASTA / "_atual.json"
+    try:
+        dados = json.loads(arq.read_text())
+        em = datetime.fromisoformat(dados["em"].replace("Z", "+00:00"))
+        atual = dados["itens"]
+    except Exception:
+        return todos, set()
+    if datetime.now(timezone.utc) - em > timedelta(hours=12):
+        return todos, set()     # lista antiga: não confia pra tirar ninguém
+    ficam, sair = [], set()
+    for par in todos:
+        a = atual.get(par[1].get("id"))
+        if not a:
+            sair.add(id(par[1])); continue
+        par[1]["legenda"], par[1]["conferido"] = a["legenda"], a.get("conferido")
+        ficam.append(par)
+    return ficam, sair
+
+
 def escolher(todos: list, quantas: int, ultimos: list) -> list:
     """Sorteia da fila toda, um de cada tipo, evitando os tipos do último post."""
     sorteio = todos[:]
@@ -260,7 +282,10 @@ def main():
             return datetime.now(timezone.utc) - c > timedelta(hours=24)
         except Exception:
             return True
-    tirar = {id(it) for _, it in todos if velho(it)}
+    todos, nao_aprovados = aplicar_atual(todos)
+    if nao_aprovados:
+        print(f"Não estão mais nos Aprovados (sai da fila): {len(nao_aprovados)}")
+    tirar = {id(it) for _, it in todos if velho(it)} | nao_aprovados
     if tirar:
         print(f"Mercado Livre com preço não conferido nas últimas 24h (sai da fila): {len(tirar)}")
     todos = [(a, it) for a, it in todos if id(it) not in tirar]

@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from telegram_fila import nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
+from telegram_fila import aplicar_atual, nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
 from telegram_sync import sem_black
 
 RAIZ = Path(__file__).parent
@@ -106,12 +106,14 @@ def preparar(quantas: int):
     shutil.rmtree(LOTE, ignore_errors=True); LOTE.mkdir()
     conteudo, todos = ler()
     hist = historico(HIST)
-    unicos = {id(it) for _, it in sem_repeticao(todos, hist)}
-    vencidos = {it.get("id") for _, it in todos if velho(it) or id(it) not in unicos}
+    validos, nao_aprovados = aplicar_atual(todos)
+    unicos = {id(it) for _, it in sem_repeticao(validos, hist)}
+    vencidos = {it.get("id") for _, it in todos if id(it) in nao_aprovados or velho(it) or id(it) not in unicos}
     if vencidos:
-        print(f"Preço velho do Mercado Livre ou repetido (sai da fila): {len(vencidos)}")
+        print(f"Saiu da fila (não está mais nos Aprovados, preço velho do Mercado Livre ou repetido): {len(vencidos)}")
         gravar(conteudo, vencidos)
         conteudo, todos = ler()
+        todos, _ = aplicar_atual(todos)     # texto e preço de agora
     try:
         ultimos = json.loads(TIPOS.read_text())
     except Exception:
