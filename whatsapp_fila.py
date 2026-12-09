@@ -1,0 +1,164 @@
+"""Fila do Grupo VIP no WhatsApp: os mesmos aprovados do Telegram, em menor quantidade.
+
+  python whatsapp_fila.py preparar 2   -> escolhe (misturando tipos) e baixa as fotos em lote/
+  python whatsapp_fila.py confirmar    -> tira da fila o que o robô postou (lote/ok.json)
+"""
+import html
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from telegram_fila import nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
+from telegram_sync import sem_black
+
+RAIZ = Path(__file__).parent
+PASTA = RAIZ / "fila_whatsapp"
+LOTE = RAIZ / "lote"
+TIPOS = RAIZ / ".whatsapp_tipos.json"
+HIST = RAIZ / ".whatsapp_historico.json"
+
+
+def para_whatsapp(legenda: str) -> str:
+    """Legenda do Telegram (HTML) -> texto do WhatsApp (*negrito* e ~riscado~)."""
+    t = str(legenda or "").replace("https://tinyurl.com/lellabeauty", "https://lellabeauty.github.io")
+    t = re.sub(r"</?b>", "*", t)
+    t = re.sub(r"</?s>", "~", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    return sem_black(html.unescape(t))
+
+
+def velho(it) -> bool:
+    from datetime import datetime, timedelta, timezone
+    if it.get("loja") != "mercadolivre":
+        return False
+    try:
+        c = datetime.fromisoformat(str(it.get("conferido")).replace("Z", "+00:00"))
+        c = c if c.tzinfo else c.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) - c > timedelta(hours=24)
+    except Exception:
+        return True
+
+
+def ler():
+    conteudo, todos = {}, []
+    for arq in sorted(PASTA.glob("*.json")) if PASTA.exists() else []:
+        try:
+            itens = json.loads(arq.read_text()).get("itens", [])
+        except Exception:
+            arq.unlink(); continue
+        conteudo[arq] = itens
+        todos += [(arq, it) for it in itens]
+    return conteudo, todos
+
+
+def gravar(conteudo, sair_ids):
+    for arq, itens in conteudo.items():
+        resto = [it for it in itens if it.get("id") not in sair_ids]
+        if not resto:
+            arq.unlink()
+        elif len(resto) != len(itens):
+            arq.write_text(json.dumps({"itens": resto}, ensure_ascii=False))
+
+
+PLANO = RAIZ / "fila_telegram" / "_plano_whatsapp.json"
+
+
+def sem_acento(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t or "").lower()) if unicodedata.category(c) != "Mn")
+
+
+def filtro_agora():
+    """O que ela escolheu no painel pra este horário (ou o padrão). None = aleatório."""
+    from datetime import datetime, timedelta, timezone
+    try:
+        plano = json.loads(PLANO.read_text())
+    except Exception:
+        return None, True
+    h = datetime.now(timezone(timedelta(hours=-3))).hour
+    horarios = plano.get("horarios") or {}
+    slot = max([int(k) for k in horarios if k.isdigit() and int(k) <= h + 1] or [-1])   # horário mais próximo (o GitHub atrasa)
+    f = horarios.get(str(slot)) if slot >= 0 else None
+    if not f or f.get("tipo") in (None, "igual"):
+        f = plano.get("padrao")
+    if not f or f.get("tipo") in (None, "aleatorio", "igual"):
+        return None, True
+    return f, plano.get("completar", True)
+
+
+def combina(item: dict, f: dict) -> bool:
+    v = sem_acento(f.get("valor"))
+    texto = sem_acento(re.sub(r"<[^>]+>", " ", str(item.get("legenda") or "")))
+    if f["tipo"] == "categoria":
+        return tipo(item) == f.get("valor")
+    if f["tipo"] == "loja":
+        return item.get("loja") == f.get("valor")
+    if f["tipo"] == "marca":
+        return sem_acento(item.get("marca")) == v or v in texto
+    if f["tipo"] == "palavra":
+        return v in texto
+    return True
+
+
+def preparar(quantas: int):
+    shutil.rmtree(LOTE, ignore_errors=True); LOTE.mkdir()
+    conteudo, todos = ler()
+    hist = historico(HIST)
+    unicos = {id(it) for _, it in sem_repeticao(todos, hist)}
+    vencidos = {it.get("id") for _, it in todos if velho(it) or id(it) not in unicos}
+    if vencidos:
+        print(f"Preço velho do Mercado Livre ou repetido (sai da fila): {len(vencidos)}")
+        gravar(conteudo, vencidos)
+        conteudo, todos = ler()
+    try:
+        ultimos = json.loads(TIPOS.read_text())
+    except Exception:
+        ultimos = []
+    f, completar = filtro_agora()
+    if f:
+        certos = [par for par in todos if combina(par[1], f)]
+        print(f"Escolha do painel: {f.get('tipo')} = {f.get('valor')} · na fila: {len(certos)}")
+        escolhidos = escolher(certos, quantas, [])
+        if len(escolhidos) < quantas and completar:
+            resto = [par for par in todos if par not in certos]
+            escolhidos += escolher(resto, quantas - len(escolhidos), ultimos)
+    else:
+        escolhidos = escolher(todos, quantas, ultimos)
+    lote = []
+    for i, (_, item) in enumerate(escolhidos):
+        foto = foto_do_produto(item)
+        nome = None
+        if foto:
+            nome = f"{i}.jpg"; (LOTE / nome).write_bytes(foto)
+        lote.append({"id": item["id"], "tipo": tipo(item), "texto": variar_frase(para_whatsapp(item.get("legenda")), hist),
+                     "foto": nome, "chave": nome_chave(item)})
+    (LOTE / "lote.json").write_text(json.dumps(lote, ensure_ascii=False))
+    print(f"Na fila: {len(todos)} · neste post: {len(lote)}")
+
+
+def confirmar():
+    try:
+        ok = set(json.loads((LOTE / "ok.json").read_text()))
+        lote = json.loads((LOTE / "lote.json").read_text())
+    except Exception:
+        print("Nada postado."); return
+    conteudo, _ = ler()
+    gravar(conteudo, ok)
+    TIPOS.write_text(json.dumps([x["tipo"] for x in lote if x["id"] in ok]))
+    hist = historico(HIST)
+    for x in lote:
+        if x["id"] in ok:
+            lembrar(hist, {"id": x["id"], "texto": x["texto"]})
+            hist.setdefault("frases", []).append(x["texto"].split("\n")[0].replace("*", "").strip())
+    hist["frases"] = hist.get("frases", [])[-12:]
+    HIST.write_text(json.dumps(hist, ensure_ascii=False))
+    print(f"Postados no WhatsApp: {len(ok)}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "preparar":
+        preparar(int(sys.argv[2]) if len(sys.argv) > 2 else 2)
+    else:
+        confirmar()

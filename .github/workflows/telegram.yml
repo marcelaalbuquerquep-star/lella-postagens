@@ -1,0 +1,68 @@
+name: Postar no Telegram
+
+# A cada 30 minutos, das 8h às 23h de Brasília (11h–02h UTC), posta 3 ofertas seguidas
+# da fila (o que ela aprovou no painel). Fila vazia = não posta nada.
+on:
+  schedule:
+    - cron: "*/30 11-23 * * *"
+    - cron: "*/30 0-1 * * *"
+  push:
+    branches: [main]
+    paths: ["fila_telegram/**"]
+  workflow_dispatch:
+    inputs:
+      quantas:
+        description: "Quantas ofertas da fila postar agora"
+        default: "3"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram
+  cancel-in-progress: false
+
+jobs:
+  postar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ver se tem fila e se já passou 30 min do último envio (o botão do painel posta na hora)
+        id: ver
+        run: |
+          n=$(ls fila_telegram/*.json 2>/dev/null | wc -l)
+          echo "fila=$n" >> "$GITHUB_OUTPUT"
+          ultimo=$(cat .telegram_ultimo 2>/dev/null || echo 0)
+          agora=$(date +%s)
+          h=$(TZ=America/Sao_Paulo date +%H)
+          botao=$(ls fila_telegram/entrada-*.json 2>/dev/null | wc -l)
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if { [ "$botao" = "0" ] && [ $((agora - ultimo)) -lt 1740 ]; } || [ "$h" -lt 8 ] || [ "$h" -ge 23 ]; then echo "cedo=1" >> "$GITHUB_OUTPUT"; fi
+          fi
+          # depois de um post pelo botão, o relógio espera os 30 min de novo
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $((agora - ultimo)) -lt 1200 ]; then echo "cedo=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.ver.outputs.fila != '0' && steps.ver.outputs.cedo != '1'
+        with:
+          python-version: "3.12"
+      - name: Postar
+        if: steps.ver.outputs.fila != '0' && steps.ver.outputs.cedo != '1'
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          pip install -q pillow
+          python telegram_fila.py "${{ github.event.inputs.quantas || '3' }}"
+          date +%s > .telegram_ultimo
+      - name: Tirar da fila o que já foi postado
+        if: steps.ver.outputs.fila != '0' && steps.ver.outputs.cedo != '1'
+        run: |
+          git config user.name "robo-lella"
+          git config user.email "robo-lella@users.noreply.github.com"
+          git add -A fila_telegram fila_whatsapp .whatsapp_espelho.json .telegram_ultimo .telegram_tipos.json .telegram_historico.json telegram_enviados.json
+          git commit -qm "Telegram: postou da fila [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && exit 0; sleep $((i * 3)); done

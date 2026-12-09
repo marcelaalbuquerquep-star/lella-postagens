@@ -1,0 +1,7 @@
+lote/
+wa_codigo.txt
+whatsapp/node_modules/
+whatsapp/wa_auth/
+__pycache__/
+.env
+wa_grupos.txt

@@ -1,0 +1,91 @@
+name: Postar no Grupo VIP (WhatsApp)
+
+# De 2 em 2 horas, das 9h às 21h de Brasília, posta 5 aprovados no Grupo VIP pelo chip do robô.
+# Só posta depois de parear (wa_auth.enc existe) e com o grupo escolhido em whatsapp/config.json.
+on:
+  schedule:
+    - cron: "17 12-22/2 * * *"
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "postar ou parear"
+        default: "postar"
+      numero:
+        description: "Só pra parear (melhor deixar vazio e usar o segredo WA_NUMERO)"
+        default: ""
+      quantas:
+        description: "Quantas ofertas postar agora"
+        default: "5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: whatsapp
+  cancel-in-progress: false
+
+jobs:
+  whatsapp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ver se é pra rodar
+        id: ver
+        run: |
+          modo="${{ github.event.inputs.modo || 'postar' }}"
+          echo "modo=$modo" >> "$GITHUB_OUTPUT"
+          grupo=$(python3 -c "import json;print(json.load(open('whatsapp/config.json')).get('grupo',''))")
+          if [ "$modo" = "postar" ]; then
+            if [ ! -f wa_auth.enc ] || [ -z "$grupo" ] || [ -z "$(ls fila_whatsapp/*.json 2>/dev/null)" ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+            # o relógio do GitHub atrasa: se já postou nos últimos 80 min (manual ou atrasado), não posta de novo
+            ultimo=$(cat .whatsapp_ultimo 2>/dev/null || echo 0)
+            if [ "${{ github.event_name }}" = "schedule" ] && [ $(( $(date +%s) - ultimo )) -lt 4800 ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.ver.outputs.pular != '1'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        if: steps.ver.outputs.pular != '1'
+        with:
+          node-version: "22"
+      - name: Instalar
+        if: steps.ver.outputs.pular != '1'
+        run: |
+          pip install -q pillow
+          cd whatsapp && npm ci --no-audit --no-fund
+      - name: Git
+        if: steps.ver.outputs.pular != '1'
+        run: |
+          git config user.name "robo-lella"
+          git config user.email "robo-lella@users.noreply.github.com"
+      - name: Parear (código de 8 letras)
+        if: steps.ver.outputs.modo == 'parear'
+        env:
+          WA_CHAVE_BASE: ${{ secrets.TELEGRAM_TOKEN }}
+          WA_NUMERO: ${{ secrets.WA_NUMERO }}
+        run: node whatsapp/robo.mjs parear "${WA_NUMERO:-${{ github.event.inputs.numero }}}"
+      - name: Postar
+        if: steps.ver.outputs.modo == 'postar' && steps.ver.outputs.pular != '1'
+        env:
+          WA_CHAVE_BASE: ${{ secrets.TELEGRAM_TOKEN }}
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python whatsapp_fila.py preparar "${{ github.event.inputs.quantas || '5' }}"
+          set +e
+          node whatsapp/robo.mjs postar; r=$?
+          set -e
+          python whatsapp_fila.py confirmar   # tira da fila o que saiu, mesmo se deu erro no meio
+          date +%s > .whatsapp_ultimo
+          exit $r
+      - name: Guardar sessão e fila
+        if: always() && steps.ver.outputs.pular != '1'
+        run: |
+          git push -q origin --delete wa-codigo 2>/dev/null || true
+          for f in wa_auth.enc fila_whatsapp .whatsapp_tipos.json .whatsapp_historico.json .whatsapp_ultimo; do if [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git add -A "$f"; fi; done
+          git commit -qm "WhatsApp: sessão e fila [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && exit 0; sleep $((i * 3)); done

@@ -1,0 +1,316 @@
+"""
+POSTA A FILA DO TELEGRAM (o que ela aprovou no painel)
+
+O painel grava cada oferta aprovada em fila_telegram/<quando>-<id>.json
+({legenda em HTML, foto em base64}). A cada 30 minutos este script posta as
+3 mais antigas no canal, uma seguida da outra, e tira da fila.
+
+Chaves (Secrets do GitHub): TELEGRAM_TOKEN, TELEGRAM_CANAL
+"""
+import base64
+import json
+import os
+import random
+import re
+import sys
+import time
+from pathlib import Path
+
+from telegram_auto import enviar_foto
+
+PASTA = Path(__file__).parent / "fila_telegram"
+
+
+def enviar_texto(token: str, canal: str, texto: str):
+    import urllib.parse, urllib.request
+    dados = urllib.parse.urlencode({"chat_id": canal, "text": texto, "parse_mode": "HTML"}).encode()
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=dados, timeout=60) as r:
+        if not json.load(r).get("ok"):
+            raise RuntimeError("Telegram recusou")
+
+
+def foto_do_produto(item: dict) -> bytes | None:
+    """Foto pra postar: a que veio no item, a guardada pelo robô ou a da Shopee (API de afiliados). Sem foto: vai o texto, e o Telegram mostra a prévia do link."""
+    if item.get("foto"):
+        return base64.b64decode(item["foto"])
+    pid, url = str(item.get("id") or ""), None
+    try:   # o robô ainda tem a foto guardada (ofertas das últimas buscas)
+        for x in json.loads((Path(__file__).parent / "recentes.json").read_text()):
+            if x.get("id") == pid and str(x.get("foto") or "").startswith("data:image"):
+                return base64.b64decode(x["foto"].split(",", 1)[1])
+    except Exception:
+        pass
+    from telegram_auto import baixar, SITE
+    for u in ([f"{SITE}/img/{item['foto_id']}.jpg"] if item.get("foto_id") else []) + [f"{SITE}/img/{pid}.jpg"]:
+        try:   # foto que já está na vitrine
+            return baixar(u, tentativas=1)
+        except Exception:
+            pass
+    if pid.startswith("mercadolivre-"):
+        try:   # foto da página do produto no Mercado Livre
+            import re, urllib.request
+            req = urllib.request.Request("https://produto.mercadolivre.com.br/" + pid.split("-", 1)[1].replace("MLB", "MLB-", 1),
+                                         headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "pt-BR"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                m = re.search(r'property="og:image" content="(https://[^"]+)"', r.read().decode(errors="replace"))
+            if m:
+                return baixar(m.group(1), tentativas=2)
+        except Exception as e:
+            print(f"  (ML sem foto pra {pid}: {str(e)[:60]})")
+    try:
+        if pid.startswith("shopee-") and pid[7:].isdigit():
+            from lojas import shopee
+            q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { imageUrl } } }" % int(pid[7:])
+            nos = shopee._chamar({"query": q}, tentativas=4)["productOfferV2"]["nodes"]
+            url = nos[0]["imageUrl"] if nos else None
+        if url:
+            from telegram_auto import baixar
+            return baixar(url)
+    except Exception as e:
+        print(f"  (sem foto pra {pid}: {str(e)[:60]})")
+    if str(item.get("story") or "").startswith("https://"):
+        try:   # só a FOTO do produto recortada da arte do story (a arte inteira pode ter preço e título antigos)
+            return recortar_story(baixar(item["story"], tentativas=2))
+        except Exception as e:
+            print(f"  (story sem recorte pra {pid}: {str(e)[:60]})")
+    print(f"  (nenhuma foto pra {pid}: vai só o texto)")
+    return None
+
+
+def recortar_story(dados: bytes) -> bytes:
+    """Da arte 1080 × 1920 (story.py) pega só a área da foto do produto, sem preço nem título."""
+    import io
+    from PIL import Image, ImageChops
+    img = Image.open(io.BytesIO(dados)).convert("RGB")
+    if img.size != (1080, 1920):
+        raise ValueError(f"arte com tamanho {img.size}")
+    f = img.crop((100, 420, 980, 1100))
+    fundo = Image.new("RGB", f.size, f.getpixel((4, 4)))
+    caixa = ImageChops.difference(f, fundo).convert("L").point(lambda v: 255 if v > 18 else 0).getbbox()
+    if caixa:
+        f = f.crop((max(0, caixa[0] - 40), max(0, caixa[1] - 40), min(f.width, caixa[2] + 40), min(f.height, caixa[3] + 40)))
+    lado = max(f.size)
+    q = Image.new("RGB", (lado, lado), f.getpixel((2, 2)))
+    q.paste(f, ((lado - f.width) // 2, (lado - f.height) // 2))
+    out = io.BytesIO(); q.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
+TIPOS = Path(__file__).parent / ".telegram_tipos.json"
+ESPELHO = Path(__file__).parent / ".whatsapp_espelho.json"
+
+
+def espelhar_whatsapp():
+    """Cada leva nova de aprovados que chega na fila do Telegram ganha uma cópia na fila do Grupo VIP."""
+    try:
+        vistos = set(json.loads(ESPELHO.read_text()))
+    except Exception:
+        vistos = set()
+    destino = Path(__file__).parent / "fila_whatsapp"
+    novos = [a for a in (sorted(a for a in PASTA.glob("*.json") if not a.name.startswith("_")) if PASTA.exists() else []) if a.name not in vistos and not a.name.startswith("entrada-")]
+    for a in novos:
+        destino.mkdir(exist_ok=True)
+        (destino / a.name).write_text(a.read_text())
+        vistos.add(a.name)
+    if novos:
+        print(f"Copiadas pra fila do WhatsApp: {len(novos)}")
+    ESPELHO.write_text(json.dumps(sorted(vistos)[-2000:]))
+GRUPOS = {
+    "joia": ("brinco", "colar", "anel ", "anéis", "pulseira", "tornozeleira", "piercing", "bijuteria", "argola", "pingente", "925", "folheado", "semijoia"),
+    "cabelo": ("shampoo", "xampu", "condicionador", "capilar", "cabelo", "chapinha", "secador", "babyliss", "escova", "leave-in", "finalizador"),
+    "maquiagem": ("batom", "base ", "corretivo", "rímel", "rimel", "máscara de cílios", "mascara de cilios", "sombra", "blush", "gloss", "delineador", "iluminador", "paleta", "pó ", "primer", "lip", "contorno", "maquiagem", "pincel", "esponja"),
+    "pele": ("sérum", "serum", "hidratante", "protetor solar", "creme", "sabonete", "tônico", "tonico", "facial", "vitamina c", "ácido", "acido", "skincare", "skin care", "limpeza", "máscara facial", "olheira", "esfoliante", "corporal"),
+    "perfume": ("perfume", "colônia", "colonia", "body splash", "eau de", "deo ", "desodorante", "fragrância"),
+    "unha": ("esmalte", "unha", "gel ", "manicure"),
+    "acessorio": ("bolsa", "necessaire", "óculos", "oculos", "relógio", "relogio", "presilha", "piranha", "tiara", "espelho", "organizador"),
+}
+
+
+def tipo(item: dict) -> str:
+    t = re.sub(r"<[^>]+>", " ", str(item.get("legenda") or "")).lower()[:300] + " "
+    for nome, chaves in GRUPOS.items():
+        if any(c in t for c in chaves):
+            return nome
+    return "outro:" + str(item.get("loja") or "")
+
+
+FRASES_LIVRES = ["Mais ACHADINHOS para vocês 🤩", "O preço ta MARAVILHOSO 🤩", "IMPERDÍVEL 😱💥", "É POR POUCO TEMPO ⏰",
+                 "Corre que tá baratinho 🏃‍♀️💨", "Achadinho do dia 💖", "Olha esse preço 👀🔥", "Vale cada centavo 💸",
+                 "🛍️ Oferta boa demais pra deixar passar!", "💖 Achadinho que vale a pena", "Vocês vão amar 😍", "Achei pra vocês 💕"]
+
+
+def nome_chave(item: dict) -> str:
+    """Nome do produto (linha 🛍️) normalizado: o mesmo produto com outro link conta como repetido."""
+    t = re.sub(r"<[^>]+>|[*~_]", "", str(item.get("legenda") or item.get("texto") or ""))
+    m = re.search(r"Por\s*R\$\s*([\d.,]+)", t)
+    preco = m.group(1) if m else ""          # mesmo produto com preço diferente = pode postar de novo
+    for l in t.split("\n"):
+        if l.strip().startswith("🛍"):
+            n = re.sub(r"[^a-z0-9à-ú ]", "", l.lower())
+            return " ".join(n.split()[:6]) + " | " + preco
+    return str(item.get("id")) + " | " + preco
+
+
+def historico(arq: Path) -> dict:
+    try:
+        return json.loads(arq.read_text())
+    except Exception:
+        return {"nomes": {}, "frases": []}
+
+
+def sem_repeticao(todos: list, hist: dict) -> list:
+    """Tira da escolha o mesmo produto com o mesmo preço postado nos últimos 7 dias, e repetidos dentro da fila."""
+    from datetime import datetime, timedelta, timezone
+    limite = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    ja = {k for k, v in hist.get("nomes", {}).items() if v >= limite}
+    vistos, out = set(), []
+    for par in todos:
+        k = nome_chave(par[1])
+        if k in ja or k in vistos:
+            continue
+        vistos.add(k); out.append(par)
+    return out
+
+
+def variar_frase(texto: str, hist: dict) -> str:
+    """Se a frase de abertura foi usada nos últimos posts, troca por outra (genérica, sempre verdadeira)."""
+    linhas = texto.split("\n")
+    if not linhas or linhas[0].strip().startswith("🛍") or len(linhas[0]) > 60:
+        return texto
+    recentes = hist.setdefault("frases", [])
+    limpa = lambda f: re.sub(r"<[^>]+>|[*~_]", "", f).strip()
+    if limpa(linhas[0]) in recentes:
+        livres = [f for f in FRASES_LIVRES if f not in recentes] or FRASES_LIVRES
+        linhas[0] = random.choice(livres)
+    recentes.append(limpa(linhas[0]))
+    hist["frases"] = recentes[-12:]
+    return "\n".join(linhas)
+
+
+def lembrar(hist: dict, item: dict):
+    from datetime import datetime, timezone
+    hist.setdefault("nomes", {})[nome_chave(item)] = datetime.now(timezone.utc).isoformat()
+    if len(hist["nomes"]) > 3000:
+        hist["nomes"] = dict(sorted(hist["nomes"].items(), key=lambda x: x[1])[-3000:])
+
+
+def escolher(todos: list, quantas: int, ultimos: list) -> list:
+    """Sorteia da fila toda, um de cada tipo, evitando os tipos do último post."""
+    sorteio = todos[:]
+    random.shuffle(sorteio)
+    escolhidos, usados = [], set()
+    for evitar in (set(ultimos), set()):          # 1ª volta evita os tipos da última leva
+        for par in sorteio:
+            if len(escolhidos) >= quantas:
+                return escolhidos
+            t = tipo(par[1])
+            if par in escolhidos or t in usados or t in evitar:
+                continue
+            escolhidos.append(par); usados.add(t)
+    for par in sorteio:                             # faltou tipo diferente: completa no sorteio
+        if len(escolhidos) >= quantas:
+            break
+        if par not in escolhidos:
+            escolhidos.append(par)
+    return escolhidos
+
+
+def main():
+    quantas = int(sys.argv[1]) if len(sys.argv) > 1 else 3
+    token, canal = os.environ.get("TELEGRAM_TOKEN", ""), os.environ.get("TELEGRAM_CANAL", "").strip()
+    if not canal:   # o @ do canal é público: fica no config
+        try:
+            canal = str(json.loads((Path(__file__).parent / "whatsapp" / "config.json").read_text()).get("telegram_canal") or "").strip()
+        except Exception:
+            pass
+    if not token or not canal:
+        print("Faltam TELEGRAM_TOKEN e TELEGRAM_CANAL nos Secrets."); return
+    canal = canal.replace("https://", "").replace("t.me/", "")
+    if not canal.startswith(("@", "-")) and not canal.isdigit():
+        canal = "@" + canal
+    from telegram_sync import entradas
+    novas = entradas()
+    if novas:
+        print(f"Aprovados novos que chegaram do painel: {novas}")
+    espelhar_whatsapp()
+    arquivos = sorted(a for a in PASTA.glob("*.json") if not a.name.startswith("_")) if PASTA.exists() else []
+    print(f"Arquivos na fila: {len(arquivos)}")
+    # junta a fila toda e escolhe misturando tipos (nada de 3 brincos seguidos)
+    conteudo, todos = {}, []
+    for arq in arquivos:
+        try:
+            dados = json.loads(arq.read_text())
+        except Exception:
+            arq.unlink(); continue
+        itens = dados.get("itens") if isinstance(dados, dict) and "itens" in dados else [dados]
+        conteudo[arq] = itens
+        todos += [(arq, it) for it in itens]
+    ultimos = []
+    try:
+        ultimos = json.loads(TIPOS.read_text())
+    except Exception:
+        pass
+    from datetime import datetime, timedelta, timezone
+    def velho(it):
+        if it.get("loja") != "mercadolivre":
+            return False
+        try:
+            c = datetime.fromisoformat(str(it.get("conferido")).replace("Z", "+00:00"))
+            c = c if c.tzinfo else c.replace(tzinfo=timezone.utc)
+            return datetime.now(timezone.utc) - c > timedelta(hours=24)
+        except Exception:
+            return True
+    tirar = {id(it) for _, it in todos if velho(it)}
+    if tirar:
+        print(f"Mercado Livre com preço não conferido nas últimas 24h (sai da fila): {len(tirar)}")
+    todos = [(a, it) for a, it in todos if id(it) not in tirar]
+    HIST = Path(__file__).parent / ".telegram_historico.json"
+    hist = historico(HIST)
+    repetidos = {id(it) for _, it in todos} - {id(it) for _, it in sem_repeticao(todos, hist)}
+    if repetidos:
+        print(f"Repetidos (mesmo preço já postado nos últimos 7 dias ou duplicados): {len(repetidos)} saem da fila")
+        tirar |= repetidos
+    todos = [(a, it) for a, it in todos if id(it) not in repetidos]
+    escolhidos = escolher(todos, quantas, ultimos)
+    postou, tipos, sair = 0, [], set(tirar)
+    for arq, item in escolhidos:
+        try:
+            item["legenda"] = str(item.get("legenda", "")).replace("https://tinyurl.com/lellabeauty", "https://lellabeauty.github.io")   # link antigo do site
+            from telegram_sync import sem_black
+            item["legenda"] = sem_black(item["legenda"])
+            item["legenda"] = variar_frase(item["legenda"], hist)
+            foto = foto_do_produto(item)
+            if foto:
+                enviar_foto(token, canal, foto, item.get("legenda", "")[:1024])
+            else:
+                enviar_texto(token, canal, item.get("legenda", ""))
+        except Exception as e:
+            msg = str(e)
+            print(f"  ⚠️  {item.get('id')}: {msg[:120]}")
+            if any(x in msg.lower() for x in ("chat not found", "unauthorized", "not enough rights")):
+                print("::error::O bot não consegue postar no canal. Confira o @ do canal e se o bot é administrador.")
+                sys.exit(1)
+            item["tentativas"] = item.get("tentativas", 0) + 1
+            if item["tentativas"] >= 3:
+                sair.add(id(item))
+            continue
+        sair.add(id(item))
+        lembrar(hist, item)
+        postou += 1
+        tipos.append(tipo(item))
+        print(f"  ✈️  {item.get('id')} ({tipo(item)})")
+        time.sleep(3)
+    for arq, itens in conteudo.items():
+        resto = [it for it in itens if id(it) not in sair]
+        if resto:
+            arq.write_text(json.dumps({"itens": resto}, ensure_ascii=False))
+        else:
+            arq.unlink()
+    if tipos:
+        TIPOS.write_text(json.dumps(tipos))
+    HIST.write_text(json.dumps(hist, ensure_ascii=False))
+    print(f"Postados agora: {postou}")
+
+
+if __name__ == "__main__":
+    main()
