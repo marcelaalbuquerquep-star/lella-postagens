@@ -163,6 +163,20 @@ def entradas() -> int:
     return total
 
 
+def ml_conferidos(ofertas: list) -> None:
+    """Mercado Livre: se a conferência das lojas oficiais (precos_ml.json) achou o mesmo preço, conta como conferido."""
+    try:
+        precos = json.loads((PASTA / "precos_ml.json").read_text())["precos"]
+    except Exception:
+        return
+    n = 0
+    for o in ofertas:
+        pr = precos.get(o.get("id"))
+        if pr and o.get("preco") and abs(pr["preco"] - o["preco"]) < 0.01 and str(pr["conferido_em"]) > str(o.get("preco_conferido_em") or ""):
+            o["preco_conferido_em"] = pr["conferido_em"]; n += 1
+    print(f"Mercado Livre com preço confirmado nas lojas oficiais: {n}")
+
+
 def main():
     pasta = Path(sys.argv[1])
     ofertas = []
@@ -171,6 +185,7 @@ def main():
         o = doc.get("data", doc)
         o["id"] = o.get("id") or arq.stem
         ofertas.append(o)
+    ml_conferidos(ofertas)
     if guardar_atual(ofertas):
         print("Preços e textos atuais dos aprovados atualizados.")
     if guardar_plano(ofertas):
