@@ -85,7 +85,8 @@ def guardar_atual(ofertas: list) -> bool:
             continue
         if o.get("status") != "enviado" or o.get("exemplo") or o.get("promo_acabou") or not o.get("link") or not o.get("preco"):
             continue
-        atual[o["id"]] = {"legenda": str(o.get("legenda") or legenda(o))[:1024], "conferido": o.get("preco_conferido_em")}
+        atual[o["id"]] = {"legenda": str(o.get("legenda") or legenda(o))[:1024], "conferido": o.get("preco_conferido_em"),
+                          "story": o.get("story")}
     if not atual:
         return False
     FILA.mkdir(exist_ok=True)

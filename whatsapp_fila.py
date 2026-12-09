@@ -128,15 +128,24 @@ def preparar(quantas: int):
             escolhidos += escolher(resto, quantas - len(escolhidos), ultimos)
     else:
         escolhidos = escolher(todos, quantas, ultimos)
-    lote = []
+    # sobra de candidatos pra trocar os que não têm foto (sem foto não posta)
+    ja = {id(it) for _, it in escolhidos}
+    reserva = certos if (f and not completar) else todos
+    escolhidos += [par for par in escolher(reserva, quantas * 4, ultimos) if id(par[1]) not in ja]
+    lote, sem_foto = [], set()
     for i, (_, item) in enumerate(escolhidos):
+        if len(lote) >= quantas:
+            break
         foto = foto_do_produto(item)
-        nome = None
-        if foto:
-            nome = f"{i}.jpg"; (LOTE / nome).write_bytes(foto)
+        if not foto:
+            print(f"  (sem foto, não vai: {item.get('id')})")
+            sem_foto.add(item.get("id")); continue
+        nome = f"{i}.jpg"; (LOTE / nome).write_bytes(foto)
         lote.append({"id": item["id"], "tipo": tipo(item), "texto": variar_frase(para_whatsapp(item.get("legenda")), hist),
                      "foto": nome, "chave": nome_chave(item)})
     (LOTE / "lote.json").write_text(json.dumps(lote, ensure_ascii=False))
+    if sem_foto:
+        gravar(conteudo, sem_foto)
     print(f"Na fila: {len(todos)} · neste post: {len(lote)}")
 
 

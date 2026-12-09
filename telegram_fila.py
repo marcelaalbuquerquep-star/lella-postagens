@@ -174,9 +174,12 @@ def sem_repeticao(todos: list, hist: dict) -> list:
 
 def variar_frase(texto: str, hist: dict) -> str:
     """Se a frase de abertura foi usada nos últimos posts, troca por outra (genérica, sempre verdadeira)."""
+    texto = re.sub(r"🛍️?(?=\S)", "🛍️ ", str(texto))          # espaço depois da sacolinha
     linhas = texto.split("\n")
-    if not linhas or linhas[0].strip().startswith("🛍") or len(linhas[0]) > 60:
-        return texto
+    if linhas and linhas[0].strip().startswith("🛍"):       # post sem frase de abertura: ganha uma
+        linhas = [random.choice(FRASES_LIVRES), ""] + linhas
+    if not linhas or len(linhas[0]) > 60:
+        return "\n".join(linhas)
     recentes = hist.setdefault("frases", [])
     limpa = lambda f: re.sub(r"<[^>]+>|[*~_]", "", f).strip()
     if limpa(linhas[0]) in recentes:
@@ -212,6 +215,8 @@ def aplicar_atual(todos: list) -> tuple[list, set]:
         if not a:
             sair.add(id(par[1])); continue
         par[1]["legenda"], par[1]["conferido"] = a["legenda"], a.get("conferido")
+        if a.get("story"):
+            par[1]["story"] = a["story"]
         ficam.append(par)
     return ficam, sair
 
@@ -296,19 +301,21 @@ def main():
         print(f"Repetidos (mesmo preço já postado nos últimos 7 dias ou duplicados): {len(repetidos)} saem da fila")
         tirar |= repetidos
     todos = [(a, it) for a, it in todos if id(it) not in repetidos]
-    escolhidos = escolher(todos, quantas, ultimos)
+    escolhidos = escolher(todos, quantas * 4, ultimos)   # sobra pra trocar os que não têm foto
     postou, tipos, sair = 0, [], set(tirar)
     for arq, item in escolhidos:
+        if postou >= quantas:
+            break
         try:
             item["legenda"] = str(item.get("legenda", "")).replace("https://tinyurl.com/lellabeauty", "https://lellabeauty.github.io")   # link antigo do site
             from telegram_sync import sem_black
             item["legenda"] = sem_black(item["legenda"])
             item["legenda"] = variar_frase(item["legenda"], hist)
             foto = foto_do_produto(item)
-            if foto:
-                enviar_foto(token, canal, foto, item.get("legenda", "")[:1024])
-            else:
-                enviar_texto(token, canal, item.get("legenda", ""))
+            if not foto:        # sem foto não posta: sai da fila e vai o próximo
+                print(f"  (sem foto, não postei: {item.get('id')})")
+                sair.add(id(item)); continue
+            enviar_foto(token, canal, foto, item.get("legenda", "")[:1024])
         except Exception as e:
             msg = str(e)
             print(f"  ⚠️  {item.get('id')}: {msg[:120]}")
