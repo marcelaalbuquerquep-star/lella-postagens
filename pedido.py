@@ -99,6 +99,8 @@ def ml_social(link):
         for rx in (r'"price":\{"value":([\d.]+)', r'"current_price":\{"value":([\d.]+)', r'"price":([\d.]+)', r'itemprop="price" content="([\d.]+)"'):
             m = re.search(rx, h)
             if m: preco = float(m.group(1)); break
+        for x in ("current_price", "andes-money-amount__fraction", 'aria-label="'):
+            i = h.find(x); print("  ", x, re.sub(r"\s+", " ", h[max(0, i - 60):i + 160]) if i >= 0 else "-")
         print("preço por dados:", preco, [x for x in ("aria-label", "andes-money-amount", '"price"', "current_price") if x in h])
     o = {"id": f"mercadolivre-{card.group(1)}", "loja": "mercadolivre", "nome": nome, "preco": preco,
          "preco_original": de if de and preco and de > preco else None, "desconto": round((1 - preco / de) * 100) if de and preco and de > preco else 0,
