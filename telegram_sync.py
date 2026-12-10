@@ -181,7 +181,11 @@ def ml_conferidos(ofertas: list) -> None:
 def main():
     pasta = Path(sys.argv[1])
     ofertas = []
-    for arq in pasta.glob("*.json"):
+    if pasta.is_file():     # o painel manda um arquivo só (entrada/painel-*.json) com os Aprovados
+        dados = json.loads(pasta.read_text())
+        ofertas = [o for o in (dados.get("ofertas", []) if isinstance(dados, dict) else dados) if isinstance(o, dict) and o.get("id")]
+        print(f"Recebidos do painel: {len(ofertas)}")
+    for arq in pasta.glob("*.json") if pasta.is_dir() else []:
         doc = json.loads(arq.read_text())
         o = doc.get("data", doc)
         o["id"] = o.get("id") or arq.stem

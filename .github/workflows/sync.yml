@@ -1,0 +1,40 @@
+name: Aprovados do painel
+# O painel manda os Aprovados (entrada/painel-*.json) direto pro GitHub: aqui viram fila do
+# WhatsApp e do Telegram, com preço e texto de agora e as escolhas do 📌 Robô. Sem passar pelo Claude.
+on:
+  push:
+    branches: [main]
+    paths: ["entrada/painel-*.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-painel
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pôr na fila
+        run: |
+          git pull -q --rebase origin main || true
+          ult=$(ls entrada/painel-*.json 2>/dev/null | sort | tail -1)
+          [ -z "$ult" ] && { echo "nada novo"; exit 0; }
+          python telegram_sync.py "$ult"
+          git rm -q --cached entrada/painel-*.json 2>/dev/null || true
+          rm -f entrada/painel-*.json
+      - name: Guardar
+        run: |
+          git config user.name "robo-lella"
+          git config user.email "robo-lella@users.noreply.github.com"
+          git add -A fila_telegram fila_whatsapp telegram_enviados.json entrada
+          git diff --cached --quiet && exit 0
+          git commit -qm "Robô: aprovados do painel na fila [skip ci]"
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep $((i*3)); done
