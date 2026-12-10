@@ -95,13 +95,13 @@ def ml_social(link):
     agora = re.search(r'aria-label="Agora: ([^"]+)"', h); antes = re.search(r'aria-label="Antes: ([^"]+)"', h)
     preco = _valor_aria(agora.group(1)) if agora else None
     de = _valor_aria(antes.group(1)) if antes else None
-    if preco is None:   # a página mudou: tenta o preço pelos dados do produto
-        for rx in (r'"price":\{"value":([\d.]+)', r'"current_price":\{"value":([\d.]+)', r'"price":([\d.]+)', r'itemprop="price" content="([\d.]+)"'):
-            m = re.search(rx, h)
-            if m: preco = float(m.group(1)); break
-        for x in ("current_price", "andes-money-amount__fraction", 'aria-label="'):
-            i = h.find(x); print("  ", x, re.sub(r"\s+", " ", h[max(0, i - 60):i + 160]) if i >= 0 else "-")
-        print("preço por dados:", preco, [x for x in ("aria-label", "andes-money-amount", '"price"', "current_price") if x in h])
+    if preco is None:   # a página mudou: preço pelos dados do 1º cartão (o produto do link)
+        seg = h[card.start():]
+        prox = seg.find('"unique_id"', 20)
+        seg = seg[:prox] if prox > 0 else seg[:20000]
+        a = re.search(r'"current_price":\{"value":([\d.]+)', seg); b = re.search(r'"previous_price":\{"value":([\d.]+)', seg)
+        preco = float(a.group(1)) if a else None
+        de = float(b.group(1)) if b else de
     o = {"id": f"mercadolivre-{card.group(1)}", "loja": "mercadolivre", "nome": nome, "preco": preco,
          "preco_original": de if de and preco and de > preco else None, "desconto": round((1 - preco / de) * 100) if de and preco and de > preco else 0,
          "link": link, "foto": None}
