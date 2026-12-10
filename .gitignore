@@ -5,3 +5,4 @@ whatsapp/wa_auth/
 __pycache__/
 .env
 wa_grupos.txt
+pacote_pedidos/

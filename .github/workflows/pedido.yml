@@ -1,0 +1,48 @@
+name: Produto compartilhado
+on:
+  repository_dispatch:
+    types: [pedido]
+  workflow_dispatch:
+    inputs:
+      texto:
+        description: "Link ou texto compartilhado"
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: pedido
+  cancel-in-progress: false
+jobs:
+  pedido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+      - run: pip install -q pillow
+      - name: Ler o produto e gerar o link de afiliada
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          TEXTO: ${{ github.event.client_payload.texto || github.event.inputs.texto }}
+        run: |
+          V=$(npm view lella-pedidos version 2>/dev/null | cut -d. -f3)
+          export RODADA=$(( ${V:-100} + 1 ))
+          python pedido.py "$TEXTO"
+      - name: Publicar pro painel
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: cd pacote_pedidos && npm publish --access public
+      - name: Guardar
+        run: |
+          git config user.name "robo-lella"
+          git config user.email "robo-lella@users.noreply.github.com"
+          git add pedidos.json
+          git commit -qm "Produto compartilhado" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && exit 0; sleep 4; done
