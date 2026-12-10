@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from telegram_fila import aplicar_atual, nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
+from telegram_fila import preco_shopee_agora, aplicar_atual, nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
 from telegram_sync import sem_black
 
 RAIZ = Path(__file__).parent
@@ -136,6 +136,8 @@ def preparar(quantas: int):
     for i, (_, item) in enumerate(escolhidos):
         if len(lote) >= quantas:
             break
+        if not preco_shopee_agora(item):     # preço da Shopee conferido agora
+            sem_foto.add(item.get("id")); continue
         foto = foto_do_produto(item)
         if not foto:
             print(f"  (sem foto, não vai: {item.get('id')})")

@@ -77,6 +77,46 @@ def foto_do_produto(item: dict) -> bytes | None:
     return None
 
 
+def _brl(v: float) -> str:
+    return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def preco_shopee_agora(item: dict) -> bool:
+    """Shopee: confere o preço na hora de postar. Mudou = troca o preço do texto (e tira o 'De'/'% OFF',
+    que ficaria errado). Produto sumiu = não posta. Sem a chave da Shopee = só posta se conferido nas últimas 24h."""
+    pid = str(item.get("id") or "")
+    if not (pid.startswith("shopee-") and pid[7:].isdigit()):
+        return True
+    from datetime import datetime, timedelta, timezone
+    agora = datetime.now(timezone.utc)
+    try:
+        from lojas import shopee
+        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin } } }" % int(pid[7:])
+        nos = shopee._chamar({"query": q}, tentativas=3)["productOfferV2"]["nodes"]
+    except Exception as e:
+        print(f"  (Shopee não respondeu o preço de {pid}: {str(e)[:60]})")
+        try:
+            c = datetime.fromisoformat(str(item.get("conferido")).replace("Z", "+00:00"))
+            return agora - (c if c.tzinfo else c.replace(tzinfo=timezone.utc)) <= timedelta(hours=24)
+        except Exception:
+            return False
+    if not nos or not nos[0].get("priceMin"):
+        print(f"  (Shopee: {pid} não está mais à venda, não postei)")
+        return False
+    novo = round(float(nos[0]["priceMin"]), 2)
+    t = str(item.get("legenda") or "")
+    antes = _preco_legenda(t)
+    if antes is None:
+        return False
+    if abs(antes - novo) >= 0.01:
+        t = re.sub(r"De\s*(?:<s>|~)\s*R\$\s*[\d.,]+\s*(?:</s>|~)\s*\n", "", t)
+        t = re.sub(r"(Por\s*(?:<b>|\*)?\s*)R\$\s*[\d.]+,\d{2}((?:</b>|\*)?)(\s*\(\d+% OFF\))?", lambda m: m.group(1) + _brl(novo) + m.group(2), t, count=1)
+        print(f"  (Shopee: preço de {pid} mudou de {_brl(antes)} para {_brl(novo)}, postei com o preço novo)")
+        item["legenda"] = t
+    item["conferido"] = agora.isoformat()
+    return True
+
+
 def recortar_story(dados: bytes) -> bytes:
     """Da arte 1080 × 1920 (story.py) pega só a área da foto do produto, sem preço nem título."""
     import io
@@ -338,6 +378,8 @@ def main():
             from telegram_sync import sem_black
             item["legenda"] = sem_black(item["legenda"])
             item["legenda"] = variar_frase(item["legenda"], hist)
+            if not preco_shopee_agora(item):     # preço da Shopee conferido agora
+                sair.add(id(item)); continue
             foto = foto_do_produto(item)
             if not foto:        # sem foto não posta: sai da fila e vai o próximo
                 print(f"  (sem foto, não postei: {item.get('id')})")
