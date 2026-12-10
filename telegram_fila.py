@@ -231,9 +231,41 @@ def tipo(item: dict) -> str:
     return "outro:" + str(item.get("loja") or "")
 
 
-FRASES_LIVRES = ["Mais ACHADINHOS para vocês 🤩", "O preço ta MARAVILHOSO 🤩", "IMPERDÍVEL 😱💥", "É POR POUCO TEMPO ⏰",
-                 "Corre que tá baratinho 🏃‍♀️💨", "Achadinho do dia 💖", "Olha esse preço 👀🔥", "Vale cada centavo 💸",
-                 "🛍️ Oferta boa demais pra deixar passar!", "💖 Achadinho que vale a pena", "Vocês vão amar 😍", "Achei pra vocês 💕"]
+FRASES_CALMAS = {
+    "perfume": ["🌸 Pra quem ama um perfume marcante", "Um cheirinho gostoso pro dia a dia 🌸", "Perfume bom com um preço bacana",
+                "Pra deixar seu cheiro por onde passar ✨", "Uma fragrância que vale conhecer", "Achei esse perfume com um preço bom 💐"],
+    "skin": ["Um carinho pra sua pele 💧", "Pra incluir na rotina de skincare", "Skincare bom com preço justo 🧴",
+             "Pra uma rotina simples e gostosa", "Sua pele merece esse cuidado", "Cuidado com a pele sem complicação ✨"],
+    "make": ["Pra uma make bonita e prática 💄", "Um achadinho pra sua necessaire", "Make boa com preço justo",
+             "Pro dia a dia ou pra uma ocasião especial 💋", "Esse vale ter na necessaire", "Pra deixar a make mais leve ✨"],
+    "cabelo": ["Um carinho pros seus fios ✨", "Pra cuidar do cabelo em casa", "Cabelo bem cuidado sem sair de casa 💆‍♀️",
+               "Pra incluir no cronograma capilar", "Seus fios vão gostar desse", "Um cuidado gostoso pro cabelo"],
+    "corpo": ["Um momento de autocuidado 🛁", "Pra pele macia e cheirosa", "Cuidado com o corpo no dia a dia ✨",
+              "Pra deixar o banho mais gostoso", "Autocuidado com preço bom 💖"],
+    "unhas": ["Pra unhas bonitas em casa 💅", "Um achadinho pras unhas", "Unhas caprichadas sem sair de casa"],
+    "biju": ["Um detalhe que completa o look ✨", "Delicado e fácil de combinar", "Pra dar um toque especial no visual 💍"],
+    "natal": ["🎄 Uma ideia de presente pra esse Natal", "Pra deixar o Natal mais bonito ✨", "Presente bonito e prático 🎁"],
+    "geral": ["Achei esse e lembrei de vocês 💕", "Um achadinho que vale olhar", "Separei esse pra vocês ✨", "Uma dica de hoje 💖"],
+}
+FRASES_LIVRES = FRASES_CALMAS["geral"]
+AVISO_CALMO = "ℹ️ Preço do momento do post, pode mudar."
+_AVISO_VELHO = re.compile(r"⚠️\s*(?:<[^>]+>|[*_])*\s*Promo[cç][aã]o (?:pode acabar|sujeita a altera[cç][aã]o) a qualquer momento!*[ \t]*(?:<[^>]+>|[*_])*")
+
+
+def _cat_do_texto(texto: str) -> str:
+    """Categoria pelo nome do produto (linha da sacolinha)."""
+    nome = ""
+    for l in re.sub(r"<[^>]+>|[*~_]", "", texto).split("\n"):
+        if l.strip().startswith("🛍"):
+            nome = l; break
+    try:
+        from legenda import categoria, eh_kit_presente, epoca_natal
+        if eh_kit_presente(nome) and epoca_natal():
+            return "natal"
+        return categoria(nome)
+    except Exception:
+        return "geral"
+
 
 
 def nome_chave(item: dict) -> str:
@@ -299,19 +331,23 @@ def sem_repeticao(todos: list, hist: dict, canal: str = "") -> list:
 
 
 def variar_frase(texto: str, hist: dict) -> str:
-    """Se a frase de abertura foi usada nos últimos posts, troca por outra (genérica, sempre verdadeira)."""
+    """Abertura tranquila e de acordo com o produto (sem 'corre', 'imperdível'), sem repetir as últimas;
+    o aviso de preço no fim também fica calmo."""
     texto = re.sub("\U0001F6CD\uFE0F?(?![\\s\uFE0F])", "\U0001F6CD\uFE0F ", str(texto))   # espaço depois da sacolinha
+    texto = _AVISO_VELHO.sub(AVISO_CALMO, texto)
     linhas = texto.split("\n")
-    if linhas and linhas[0].strip().startswith("🛍"):       # post sem frase de abertura: ganha uma
-        linhas = [random.choice(FRASES_LIVRES), ""] + linhas
-    if not linhas or len(linhas[0]) > 60:
+    if not linhas:
+        return texto
+    if linhas[0].strip().startswith("🛍"):          # post sem frase de abertura: ganha uma
+        linhas = ["", ""] + linhas
+    elif len(linhas[0]) > 80:
         return "\n".join(linhas)
     recentes = hist.setdefault("frases", [])
-    limpa = lambda f: re.sub(r"<[^>]+>|[*~_]", "", f).strip()
-    if limpa(linhas[0]) in recentes:
-        livres = [f for f in FRASES_LIVRES if f not in recentes] or FRASES_LIVRES
-        linhas[0] = random.choice(livres)
-    recentes.append(limpa(linhas[0]))
+    cat = _cat_do_texto(texto)
+    ops = FRASES_CALMAS.get(cat, FRASES_CALMAS["geral"]) + (FRASES_CALMAS["geral"] if cat != "geral" else [])
+    livres = [f for f in ops if f not in recentes] or ops
+    linhas[0] = random.choice(livres)
+    recentes.append(linhas[0])
     hist["frases"] = recentes[-12:]
     return "\n".join(linhas)
 
