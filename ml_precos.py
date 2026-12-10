@@ -32,6 +32,11 @@ def main():
     (PASTA / "precos_ml.js").write_text("window.LELLA_PRECOS_ML=" + json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
                                         .replace("<", "\\u003c") + ";\n")
     print(f"Mercado Livre: {len(lidos)} produtos lidos nas lojas oficiais; {len(precos)} preços guardados (últimos 3 dias)")
+    try:   # mais vendidos por categoria (Shopee pela API, ML pelas lojas oficiais já lidas)
+        import maisvendidos
+        maisvendidos.gravar(maisvendidos.shopee(), maisvendidos.mercadolivre(lidos) if lidos else None)
+    except Exception as e:
+        print("mais vendidos:", e)
     if not lidos:
         raise SystemExit("Nenhuma loja oficial abriu agora")
 

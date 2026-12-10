@@ -35,14 +35,12 @@ jobs:
           V=$(npm view lella-pedidos version 2>/dev/null | cut -d. -f3)
           export RODADA=$(( ${V:-100} + 1 ))
           python pedido.py "$TEXTO"
-      - name: Publicar pro painel
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: cd pacote_pedidos && npm publish --access public
       - name: Guardar
         run: |
           git config user.name "robo-lella"
           git config user.email "robo-lella@users.noreply.github.com"
-          git add pedidos.json
+          cp pacote_pedidos/pedidos.js pedidos.js && git add pedidos.json pedidos.js
           git commit -qm "Produto compartilhado" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && exit 0; sleep 4; done
+      - name: Avisar o CDN
+        run: curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/pedidos.js" | head -c 300; echo

@@ -26,14 +26,17 @@ jobs:
       - name: Conferir preços nas lojas oficiais
         env:
           PYTHONUNBUFFERED: "1"
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
         run: python ml_precos.py
       - name: Guardar
         run: |
           git config user.name "robo-lella"
           git config user.email "robo-lella@users.noreply.github.com"
-          git add precos_ml.json precos_ml.js
+          git add precos_ml.json precos_ml.js maisvendidos.json maisvendidos.js 2>/dev/null || git add precos_ml.json precos_ml.js
           git diff --cached --quiet && exit 0
           git commit -m "Preços do Mercado Livre conferidos"
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
       - name: Avisar o CDN
         run: curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/precos_ml.js" | head -c 300; echo
+          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/maisvendidos.js" | head -c 300; echo
