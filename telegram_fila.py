@@ -85,13 +85,15 @@ def preco_shopee_agora(item: dict) -> bool:
     """Shopee: confere o preço na hora de postar. Mudou = troca o preço do texto (e tira o 'De'/'% OFF',
     que ficaria errado). Produto sumiu = não posta. Sem a chave da Shopee = só posta se conferido nas últimas 24h."""
     pid = str(item.get("id") or "")
+    if pid.startswith("mercadolivre-MLB"):
+        return preco_ml_agora(item)
     if not (pid.startswith("shopee-") and pid[7:].isdigit()):
         return True
     from datetime import datetime, timedelta, timezone
     agora = datetime.now(timezone.utc)
     try:
         from lojas import shopee
-        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin } } }" % int(pid[7:])
+        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin offerLink } } }" % int(pid[7:])
         nos = shopee._chamar({"query": q}, tentativas=3)["productOfferV2"]["nodes"]
     except Exception as e:
         print(f"  (Shopee não respondeu o preço de {pid}: {str(e)[:60]})")
@@ -112,6 +114,66 @@ def preco_shopee_agora(item: dict) -> bool:
         t = re.sub(r"De\s*(?:<s>|~)\s*R\$\s*[\d.,]+\s*(?:</s>|~)\s*\n", "", t)
         t = re.sub(r"(Por\s*(?:<b>|\*)?\s*)R\$\s*[\d.]+,\d{2}((?:</b>|\*)?)(\s*\(\d+% OFF\))?", lambda m: m.group(1) + _brl(novo) + m.group(2), t, count=1)
         print(f"  (Shopee: preço de {pid} mudou de {_brl(antes)} para {_brl(novo)}, postei com o preço novo)")
+        item["legenda"] = t
+    link = str(nos[0].get("offerLink") or "")
+    if link.startswith("https://s.shopee.com.br/") and link not in item["legenda"]:
+        # o link do painel às vezes leva a outro produto: usa o link oficial deste produto (da conta dela)
+        item["legenda"] = re.sub(r"https://(?:s\.shopee\.com\.br|shopee\.com\.br)/[^\s<]+", link, item["legenda"], count=1)
+        print(f"  (Shopee: link de {pid} trocado pelo link certo do produto)")
+    item["conferido"] = agora.isoformat()
+    return True
+
+
+def _ml_pagina(num: str):
+    """Preço do anúncio agora, lido na página do produto. None se o Mercado Livre não abriu."""
+    import urllib.request
+    from lojas.ml_site import UA
+    req = urllib.request.Request(f"https://produto.mercadolivre.com.br/MLB-{num}", headers={
+        "User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            if "account-verification" in r.url or "/login" in r.url:
+                return None
+            h = r.read().decode(errors="replace")
+    except Exception as e:
+        if "404" in str(e):
+            return "sumiu"
+        return None
+    if num not in h:
+        return None
+    m = re.search(r'itemprop="price"\s+content="([\d.]+)"', h) or re.search(r'"price":\s*([\d.]+)', h)
+    if not m:
+        return "sumiu" if re.search(r"(?i)an[uú]ncio pausado|n[aã]o est[aá] dispon[ií]vel|finalizad", h) else None
+    return round(float(m.group(1)), 2)
+
+
+def preco_ml_agora(item: dict) -> bool:
+    """Mercado Livre: confere o preço na página do produto na hora de postar. Mudou = posta com o preço
+    novo (sem o 'De'/'% OFF'). Se a página não abrir, só posta se o preço foi conferido nas últimas 8h."""
+    from datetime import datetime, timedelta, timezone
+    agora = datetime.now(timezone.utc)
+    pid = str(item.get("id") or "")
+    novo = _ml_pagina(pid.split("MLB")[-1])
+    if novo == "sumiu":
+        print(f"  (Mercado Livre: {pid} não está mais à venda, não postei)")
+        return False
+    if novo is None:
+        try:
+            c = datetime.fromisoformat(str(item.get("conferido")).replace("Z", "+00:00"))
+            ok = agora - (c if c.tzinfo else c.replace(tzinfo=timezone.utc)) <= timedelta(hours=8)
+        except Exception:
+            ok = False
+        if not ok:
+            print(f"  (Mercado Livre não abriu {pid} e o preço tem mais de 8h, não postei)")
+        return ok
+    t = str(item.get("legenda") or "")
+    antes = _preco_legenda(t)
+    if antes is None:
+        return False
+    if abs(antes - novo) >= 0.01:
+        t = re.sub(r"De\s*(?:<s>|~)\s*R\$\s*[\d.,]+\s*(?:</s>|~)\s*\n", "", t)
+        t = re.sub(r"(Por\s*(?:<b>|\*)?\s*)R\$\s*[\d.]+,\d{2}((?:</b>|\*)?)(\s*\(\d+% OFF\))?", lambda m: m.group(1) + _brl(novo) + m.group(2), t, count=1)
+        print(f"  (Mercado Livre: preço de {pid} mudou de {_brl(antes)} para {_brl(novo)}, postei com o preço novo)")
         item["legenda"] = t
     item["conferido"] = agora.isoformat()
     return True

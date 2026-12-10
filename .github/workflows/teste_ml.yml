@@ -1,0 +1,15 @@
+name: Teste preço Mercado Livre
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        default: "6660295450 4188835635"
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          for n in ${{ inputs.ids }}; do python -c "import telegram_fila as t; print('$n', t._ml_pagina('$n'))"; done
