@@ -1,11 +1,11 @@
 name: Postar no Grupo VIP (WhatsApp)
 
-# De 2 em 2 horas, das 9h às 21h de Brasília, posta 5 aprovados no Grupo VIP pelo chip do robô.
+# Posta 5 aprovados no Grupo VIP às 7h, 9h, 12h, 13h, 15h, 18h, 20h, 21h, 22h e 23h (Brasília).
 # Só posta depois de parear (wa_auth.enc existe) e com o grupo escolhido em whatsapp/config.json.
 on:
   schedule:
-    - cron: "17 12-22/2 * * *"
-    - cron: "17 0 * * *"
+    - cron: "17 10,12,15,16,18,21,23 * * *"
+    - cron: "17 0,1,2 * * *"
   workflow_dispatch:
     inputs:
       modo:
@@ -39,9 +39,9 @@ jobs:
           grupo=$(python3 -c "import json;print(json.load(open('whatsapp/config.json')).get('grupo',''))")
           if [ "$modo" = "postar" ]; then
             if [ ! -f wa_auth.enc ] || [ -z "$grupo" ] || [ -z "$(ls fila_whatsapp/*.json 2>/dev/null)" ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
-            # o relógio do GitHub atrasa: se já postou nos últimos 80 min (manual ou atrasado), não posta de novo
+            # o relógio do GitHub atrasa: se já postou nos últimos 40 min (manual ou atrasado), não posta de novo
             ultimo=$(cat .whatsapp_ultimo 2>/dev/null || echo 0)
-            if [ "${{ github.event_name }}" = "schedule" ] && [ $(( $(date +%s) - ultimo )) -lt 4800 ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+            if [ "${{ github.event_name }}" = "schedule" ] && [ $(( $(date +%s) - ultimo )) -lt 2400 ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
           fi
       - uses: actions/setup-python@v5
         if: steps.ver.outputs.pular != '1'

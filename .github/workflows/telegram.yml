@@ -4,8 +4,8 @@ name: Postar no Telegram
 # da fila (o que ela aprovou no painel). Fila vazia = não posta nada.
 on:
   schedule:
-    - cron: "*/30 11-23 * * *"
-    - cron: "*/30 0-1 * * *"
+    - cron: "*/30 10-23 * * *"
+    - cron: "*/30 0-2 * * *"
   push:
     branches: [main]
     paths: ["fila_telegram/**"]
@@ -38,7 +38,7 @@ jobs:
           h=$(TZ=America/Sao_Paulo date +%H)
           botao=$(ls fila_telegram/entrada-*.json 2>/dev/null | wc -l)
           if [ "${{ github.event_name }}" = "push" ]; then
-            if { [ "$botao" = "0" ] && [ $((agora - ultimo)) -lt 1740 ]; } || [ "$h" -lt 8 ] || [ "$h" -ge 23 ]; then echo "cedo=1" >> "$GITHUB_OUTPUT"; fi
+            if { [ "$botao" = "0" ] && [ $((agora - ultimo)) -lt 1740 ]; } || [ "$h" -lt 7 ] || [ "$h" -ge 24 ]; then echo "cedo=1" >> "$GITHUB_OUTPUT"; fi
           fi
           # depois de um post pelo botão, o relógio espera os 30 min de novo
           if [ "${{ github.event_name }}" = "schedule" ] && [ $((agora - ultimo)) -lt 1200 ]; then echo "cedo=1" >> "$GITHUB_OUTPUT"; fi

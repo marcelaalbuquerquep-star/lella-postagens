@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from telegram_fila import preco_shopee_agora, aplicar_atual, nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
+from telegram_fila import escolhidos_agora, frente, preco_shopee_agora, aplicar_atual, nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
 from telegram_sync import sem_black
 
 RAIZ = Path(__file__).parent
@@ -128,6 +128,7 @@ def preparar(quantas: int):
             escolhidos += escolher(resto, quantas - len(escolhidos), ultimos)
     else:
         escolhidos = escolher(todos, quantas, ultimos)
+    escolhidos = frente(escolhidos_agora(todos), escolhidos)     # 📌 escolhidos no painel vão primeiro
     # sobra de candidatos pra trocar os que não têm foto (sem foto não posta)
     ja = {id(it) for _, it in escolhidos}
     reserva = certos if (f and not completar) else todos

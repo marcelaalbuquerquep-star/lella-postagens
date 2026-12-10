@@ -255,6 +255,7 @@ def aplicar_atual(todos: list) -> tuple[list, set]:
         if not a:
             sair.add(id(par[1])); continue
         par[1]["legenda"], par[1]["conferido"] = a["legenda"], a.get("conferido")
+        par[1]["robo"] = a.get("robo")
         if a.get("story"):
             par[1]["story"] = a["story"]
         ficam.append(par)
@@ -286,6 +287,29 @@ def precos_ml_agora(todos: list) -> list:
         else:
             it["conferido"] = None      # preço mudou: não posta com o preço errado
     return todos
+
+
+def escolhidos_agora(todos: list) -> list:
+    """Os que ela marcou no painel (📌): 'proximo' vai no próximo post; uma hora (ex.: '12') vai no post
+    dessa hora (ou no primeiro depois dela, se o GitHub atrasar). Os 'próximo' primeiro."""
+    from datetime import datetime, timedelta, timezone
+    h = datetime.now(timezone(timedelta(hours=-3))).hour
+    fix = []
+    for par in todos:
+        r = str(par[1].get("robo") or "")
+        if r == "proximo":
+            fix.append((-1, par))
+        elif r.isdigit() and int(r) <= h:
+            fix.append((int(r), par))
+    fix.sort(key=lambda x: x[0])
+    if fix:
+        print(f"Escolhidos por você no painel para agora: {len(fix)}")
+    return [par for _, par in fix]
+
+
+def frente(fix: list, escolhidos: list) -> list:
+    ids = {id(p[1]) for p in fix}
+    return fix + [p for p in escolhidos if id(p[1]) not in ids]
 
 
 def escolher(todos: list, quantas: int, ultimos: list) -> list:
@@ -368,7 +392,7 @@ def main():
         print(f"Repetidos (mesmo preço já postado nos últimos 7 dias ou duplicados): {len(repetidos)} saem da fila")
         tirar |= repetidos
     todos = [(a, it) for a, it in todos if id(it) not in repetidos]
-    escolhidos = escolher(todos, quantas * 4, ultimos)   # sobra pra trocar os que não têm foto
+    escolhidos = frente(escolhidos_agora(todos), escolher(todos, quantas * 4, ultimos))   # sobra pra trocar os que não têm foto
     postou, tipos, sair = 0, [], set(tirar)
     for arq, item in escolhidos:
         if postou >= quantas:
