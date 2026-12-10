@@ -13,3 +13,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: |
           for n in ${{ inputs.ids }}; do python -c "import telegram_fila as t; print('$n', t._ml_pagina('$n'))"; done
+          python - <<'P'
+          import urllib.request, re
+          from lojas.ml_site import UA
+          for u in ["https://produto.mercadolivre.com.br/MLB-6660295450","https://www.mercadolivre.com.br/p/MLB6660295450","https://www.mercadolivre.com.br/loja/quem-disse-berenice"]:
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":UA,"Accept-Language":"pt-BR"}),timeout=25)
+                  h=r.read().decode(errors="replace"); print("URL",u,"->",r.url[:120],len(h),"6660295450" in h, re.findall(r'itemprop="price"[^>]*',h)[:2], re.findall(r'"price":\s*[\d.]+',h)[:2])
+              except Exception as e: print("URL",u,"ERRO",e)
+          P
