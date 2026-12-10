@@ -95,6 +95,11 @@ def ml_social(link):
     agora = re.search(r'aria-label="Agora: ([^"]+)"', h); antes = re.search(r'aria-label="Antes: ([^"]+)"', h)
     preco = _valor_aria(agora.group(1)) if agora else None
     de = _valor_aria(antes.group(1)) if antes else None
+    if preco is None:   # a página mudou: tenta o preço pelos dados do produto
+        for rx in (r'"price":\{"value":([\d.]+)', r'"current_price":\{"value":([\d.]+)', r'"price":([\d.]+)', r'itemprop="price" content="([\d.]+)"'):
+            m = re.search(rx, h)
+            if m: preco = float(m.group(1)); break
+        print("preço por dados:", preco, [x for x in ("aria-label", "andes-money-amount", '"price"', "current_price") if x in h])
     o = {"id": f"mercadolivre-{card.group(1)}", "loja": "mercadolivre", "nome": nome, "preco": preco,
          "preco_original": de if de and preco and de > preco else None, "desconto": round((1 - preco / de) * 100) if de and preco and de > preco else 0,
          "link": link, "foto": None}
