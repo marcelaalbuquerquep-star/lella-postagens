@@ -87,6 +87,8 @@ def ml_social(link):
     tit = re.search(r'og:title" content="([^"]+)"', h)
     img = re.search(r'og:image" content="([^"]+)"', h)
     if not (card and tit):
+        t = re.search(r"<title>([^<]{0,80})", h)
+        print("meli.la sem produto:", final[:80], len(h), t.group(1) if t else "-", "polycards" in h)
         return None
     import html as _h
     nome = re.sub(r"\s+-\s+R\$\s?[\d.,]+\s*$", "", _h.unescape(tit.group(1))).strip()
