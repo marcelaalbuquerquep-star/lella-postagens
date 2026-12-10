@@ -8,6 +8,7 @@ O painel grava cada oferta aprovada em fila_telegram/<quando>-<id>.json
 Chaves (Secrets do GitHub): TELEGRAM_TOKEN, TELEGRAM_CANAL
 """
 import base64
+from html import unescape as html_unescape
 import json
 import os
 import random
@@ -124,39 +125,33 @@ def preco_shopee_agora(item: dict) -> bool:
     return True
 
 
-def _ml_pagina(num: str):
-    """Preço do anúncio agora, lido na página do produto. None se o Mercado Livre não abriu."""
-    import urllib.request
-    from lojas.ml_site import UA
-    req = urllib.request.Request(f"https://produto.mercadolivre.com.br/MLB-{num}", headers={
-        "User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"})
-    try:
-        with urllib.request.urlopen(req, timeout=25) as r:
-            if "account-verification" in r.url or "/login" in r.url:
-                return None
-            h = r.read().decode(errors="replace")
-    except Exception as e:
-        if "404" in str(e):
-            return "sumiu"
-        return None
-    if num not in h:
-        return None
-    m = re.search(r'itemprop="price"\s+content="([\d.]+)"', h) or re.search(r'"price":\s*([\d.]+)', h)
-    if not m:
-        return "sumiu" if re.search(r"(?i)an[uú]ncio pausado|n[aã]o est[aá] dispon[ií]vel|finalizad", h) else None
-    return round(float(m.group(1)), 2)
+def _ml_pagina(num: str, legenda: str = ""):
+    """Preço do anúncio agora, lido na vitrine da loja oficial dele (a página do produto bloqueia robôs).
+    None se não deu pra ler agora."""
+    from lojas import ml_site
+    t = html_unescape(str(legenda or ""))
+    m = re.search(r"Loja oficial ([^<*\n]+)", t)
+    nome = (m.group(1).strip().lower() if m else "")
+    lojas = [(slug, marca) for slug, marca in ml_site.LOJAS.items() if marca.lower() == nome]
+    if not lojas:
+        lojas = list(ml_site.MULTIMARCAS and [(s_, ml_site.LOJAS[s_]) for s_ in ml_site.MULTIMARCAS if ml_site.LOJAS[s_].lower() in nome])
+    for slug, marca in lojas:
+        try:
+            for p in ml_site.ler_loja(slug, marca):
+                if p.id == f"MLB{num}" and p.preco:
+                    return round(float(p.preco), 2)
+        except Exception as e:
+            print(f"  (Mercado Livre: loja {slug} não abriu: {str(e)[:60]})")
+    return None
 
 
 def preco_ml_agora(item: dict) -> bool:
-    """Mercado Livre: confere o preço na página do produto na hora de postar. Mudou = posta com o preço
-    novo (sem o 'De'/'% OFF'). Se a página não abrir, só posta se o preço foi conferido nas últimas 8h."""
+    """Mercado Livre: confere o preço na vitrine da loja oficial na hora de postar. Mudou = posta com o preço
+    novo (sem o 'De'/'% OFF'). Se não achar lá, só posta se o preço foi conferido nas últimas 8h."""
     from datetime import datetime, timedelta, timezone
     agora = datetime.now(timezone.utc)
     pid = str(item.get("id") or "")
-    novo = _ml_pagina(pid.split("MLB")[-1])
-    if novo == "sumiu":
-        print(f"  (Mercado Livre: {pid} não está mais à venda, não postei)")
-        return False
+    novo = _ml_pagina(pid.split("MLB")[-1], item.get("legenda"))
     if novo is None:
         try:
             c = datetime.fromisoformat(str(item.get("conferido")).replace("Z", "+00:00"))
