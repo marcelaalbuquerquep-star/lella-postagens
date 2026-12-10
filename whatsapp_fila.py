@@ -107,13 +107,14 @@ def preparar(quantas: int):
     conteudo, todos = ler()
     hist = historico(HIST)
     validos, nao_aprovados = aplicar_atual(todos)
-    unicos = {id(it) for _, it in sem_repeticao(validos, hist)}
+    unicos = {id(it) for _, it in sem_repeticao(validos, hist, "whatsapp")}
     vencidos = {it.get("id") for _, it in todos if id(it) in nao_aprovados or velho(it) or id(it) not in unicos}
     if vencidos:
-        print(f"Saiu da fila (não está mais nos Aprovados, preço velho do Mercado Livre ou repetido): {len(vencidos)}")
+        print(f"Saiu da fila (não está mais nos Aprovados, preço velho do Mercado Livre ou já postado nos últimos 5 dias): {len(vencidos)}")
         gravar(conteudo, vencidos)
         conteudo, todos = ler()
         todos, _ = aplicar_atual(todos)     # texto e preço de agora
+        todos = sem_repeticao(todos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
     try:
         ultimos = json.loads(TIPOS.read_text())
     except Exception:
