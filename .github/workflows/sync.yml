@@ -28,13 +28,14 @@ jobs:
           ult=$(ls entrada/painel-*.json 2>/dev/null | sort | tail -1)
           [ -z "$ult" ] && { echo "nada novo"; exit 0; }
           python telegram_sync.py "$ult"
+          python -c "import telegram_fila; telegram_fila.espelhar_whatsapp()"
           git rm -q --cached entrada/painel-*.json 2>/dev/null || true
           rm -f entrada/painel-*.json
       - name: Guardar
         run: |
           git config user.name "robo-lella"
           git config user.email "robo-lella@users.noreply.github.com"
-          git add -A fila_telegram fila_whatsapp telegram_enviados.json entrada
+          git add -A fila_telegram fila_whatsapp telegram_enviados.json entrada .whatsapp_espelho.json
           git diff --cached --quiet && exit 0
           git commit -qm "Robô: aprovados do painel na fila [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep $((i*3)); done
