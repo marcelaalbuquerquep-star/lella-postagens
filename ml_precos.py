@@ -40,6 +40,33 @@ def conferir_shopee(precos: dict, agora) -> int:
     return n
 
 
+def conferir_ml_compartilhados(precos: dict, agora) -> int:
+    """Mercado Livre de vendedor comum (Mercado Líder etc.) que ela compartilhou: o link de afiliada (meli.la)
+    abre a página de divulgação dela, que mostra o preço atual. Não precisa de chave nenhuma."""
+    try:
+        pedidos = json.loads((PASTA / "pedidos.json").read_text())
+        import pedido
+        pedido.foto = lambda *a, **k: None   # aqui só interessa o preço
+    except Exception as e:
+        print("compartilhados ML:", e); return 0
+    n = 0
+    for x in pedidos:
+        pid, link = str(x.get("id") or ""), str(x.get("link") or "")
+        if not pid.startswith("mercadolivre-") or "meli.la" not in link:
+            continue
+        if precos.get(pid, {}).get("conferido_em") == agora.isoformat():
+            continue   # já conferido na loja oficial agora
+        try:
+            o = pedido.ml_social(link)
+        except Exception as e:
+            print(f"  ML {pid}: {str(e)[:60]}"); continue
+        if o and o.get("id") == pid and o.get("preco"):
+            precos[pid] = {"preco": round(float(o["preco"]), 2), "preco_original": o.get("preco_original"),
+                           "conferido_em": agora.isoformat()}
+            n += 1
+    return n
+
+
 def main():
     agora = datetime.now(timezone.utc)
     try:
@@ -54,6 +81,8 @@ def main():
             precos[f"mercadolivre-{p.id}"] = {"preco": p.preco, "preco_original": p.preco_original,
                                              "conferido_em": agora.isoformat()}
     shopee_n = conferir_shopee(precos, agora)
+    ml_comp = conferir_ml_compartilhados(precos, agora)
+    print(f"Mercado Livre compartilhados (link de afiliada): {ml_comp} preços conferidos")
     dados = {"em": agora.isoformat(), "precos": precos}
     ARQ.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")))
     (PASTA / "precos_ml.js").write_text("window.LELLA_PRECOS_ML=" + json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
