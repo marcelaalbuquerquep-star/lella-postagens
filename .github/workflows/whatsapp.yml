@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: "17 10,12,15,16,18,21,23 * * *"
     - cron: "17 0,1,2 * * *"
+    # reserva: se o relógio do GitHub pular o horário, posta 30 min depois (se já postou, não repete)
+    - cron: "47 10,12,15,16,18,21,23 * * *"
+    - cron: "47 0,1,2 * * *"
   workflow_dispatch:
     inputs:
       modo:
