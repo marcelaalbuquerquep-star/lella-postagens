@@ -111,6 +111,21 @@ def eh_kit(item: dict) -> bool:
     return bool(re.search(r"\bkit\b|\bcombo\b|\bestojo\b|\bconjunto\b|\bcaixa presente\b|\bpresente\b", nome))
 
 
+def reciclar(hist: dict, ja: set) -> list:
+    """Aprovados que já foram postados no WhatsApp há mais de 5 dias (mesmo preço: 7 dias) e continuam aprovados."""
+    try:
+        dados = json.loads((RAIZ / "fila_telegram" / "_atual.json").read_text())
+    except Exception:
+        return []
+    pares = [(None, {"id": k, **a, "loja": a.get("loja") or k.split("-")[0]})
+             for k, a in (dados.get("itens") or {}).items() if k not in ja]
+    pares, _ = aplicar_atual(pares)
+    pares = [p for p in pares if not velho(p[1])]
+    pares = sem_repeticao(pares, hist, "whatsapp")
+    print(f"Fila curta: {len(pares)} aprovados antigos podem voltar (mais de 5 dias sem postar no WhatsApp)")
+    return pares
+
+
 def preparar(quantas: int):
     shutil.rmtree(LOTE, ignore_errors=True); LOTE.mkdir()
     conteudo, todos = ler()
@@ -124,6 +139,8 @@ def preparar(quantas: int):
         conteudo, todos = ler()
         todos, _ = aplicar_atual(todos)     # texto e preço de agora
         todos = sem_repeticao(todos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
+    if len(todos) < quantas:   # fila curta: aprovados antigos voltam (5 dias sem postar no WhatsApp, preço conferido na hora)
+        todos = list(todos) + reciclar(hist, {it.get("id") for _, it in todos})
     try:
         ultimos = json.loads(TIPOS.read_text())
     except Exception:

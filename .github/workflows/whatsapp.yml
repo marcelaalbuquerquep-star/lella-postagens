@@ -41,7 +41,7 @@ jobs:
           echo "modo=$modo" >> "$GITHUB_OUTPUT"
           grupo=$(python3 -c "import json;print(json.load(open('whatsapp/config.json')).get('grupo',''))")
           if [ "$modo" = "postar" ]; then
-            if [ ! -f wa_auth.enc ] || [ -z "$grupo" ] || [ -z "$(ls fila_whatsapp/*.json 2>/dev/null)" ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+            if [ ! -f wa_auth.enc ] || [ -z "$grupo" ] || { [ -z "$(ls fila_whatsapp/*.json 2>/dev/null)" ] && [ ! -f fila_telegram/_atual.json ]; }; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
             # o relógio do GitHub atrasa: se já postou nos últimos 40 min (manual ou atrasado), não posta de novo
             git fetch -q origin main 2>/dev/null || true   # lê o último post mais recente (outra rodada pode ter acabado de postar)
             ultimo=$(git show origin/main:.whatsapp_ultimo 2>/dev/null || cat .whatsapp_ultimo 2>/dev/null || echo 0)
