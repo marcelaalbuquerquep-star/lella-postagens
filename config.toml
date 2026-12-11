@@ -1,2 +1,105 @@
+# =====================================================================
+#  CONFIGURAÇÃO DO ROBÔ DE OFERTAS — edite à vontade
+#  Linhas que começam com # são comentários (o robô ignora).
+# =====================================================================
+
+[geral]
+# Quantos produtos o robô escolhe a cada vez que roda
+posts_por_rodada = 12
+# Não repetir o mesmo produto antes de X dias
+dias_sem_repetir = 7
+# Nome que aparece no rodapé dos posts
+nome_do_grupo = "Lella Beauty · Achadinhos de Beleza"
+
+# ---------------------------------------------------------------------
+#  FILTROS DE CREDIBILIDADE (valem para todas as lojas)
+# ---------------------------------------------------------------------
+[credibilidade]
+# Só aceita lojas oficiais / com selo (Shopee Mall, Indicado pela Shopee,
+# Loja Oficial ou MercadoLíder no Mercado Livre, vendido pela Amazon)
+somente_lojas_com_selo = true
+nota_minima = 4.7
+vendas_minimas = 500
+desconto_minimo = 20          # em %
+preco_minimo = 15.0           # evita produtinho muito barato/duvidoso
+preco_maximo = 1500.0     # aparelhos de cabelo podem custar mais
+
+[credibilidade.perfume]
+# Perfume vende menos unidades, então tem regra própria (loja sem selo continua barrada)
+vendas_minimas_loja_oficial = 20     # Shopee Mall / Loja Oficial
+vendas_minimas_indicado = 100        # Indicado pela Shopee
+nota_minima_indicado = 4.8
+
+[credibilidade.mercado_livre]
+# Níveis de MercadoLíder aceitos (platinum, gold, silver)
+mercadolider_aceitos = ["platinum", "gold"]
+
+# ---------------------------------------------------------------------
+#  O QUE BUSCAR
+# ---------------------------------------------------------------------
+[busca]
+palavras_chave = [
+  "perfume", "perfume importado", "body splash", "kit perfume presente",
+  "protetor solar facial", "sérum vitamina c", "hidratante facial",
+  "base maquiagem", "corretivo", "máscara de cílios", "paleta de sombras",
+  "shampoo", "máscara capilar", "óleo capilar", "secador de cabelo",
+  "kit skincare", "esmalte", "kit esmaltes",
+  "brinco feminino", "colar feminino", "pulseira feminina", "anel feminino", "semijoias", "kit brincos",
+]
+
+# Marcas que o público procura — ganham prioridade no ranking
+marcas_favoritas = [
+  "Rare Beauty", "Fenty", "Charlotte Tilbury", "Huda", "NARS", "MAC", "Clinique", "Estée Lauder", "Niina Secrets", "Quem Disse", "Boticário", "Taiff", "Gama", "Babyliss", "Lizze", "Dyson", "Wahl", "Philco", "Britânia", "Cadence", "Parlux", "MQ",
+  "Dior", "Benefit",
+  "Too Faced",
+  "Boticário", "Natura", "Eudora", "Avon", "O.U.I", "Granado",
+  "CeraVe", "La Roche-Posay", "Vichy", "Principia", "Sallve", "Creamy",
+  "Neutrogena", "Nivea", "Bioré", "Episol", "Adcos",
+  "Vult", "Ruby Rose", "Bruna Tavares", "Mari Maria", "Maybelline",
+  "L'Oréal", "Dailus", "Payot", "Océane",
+  "Wella", "Kérastase", "Lola", "Salon Line", "Elseve", "Truss",
+  "Siàge", "Pantene", "Taiff", "Gama", "Hidrabene", "Bomba Original",
+  "COSRX", "Skin1004", "Forever Liss", "Maison Alhambra", "Phebo", "Max Love", "Rare Beauty", "Jequiti",
+  "Carolina Herrera", "Paco Rabanne", "Lattafa", "Al Wataniah",
+  "Risqué", "Colorama", "Impala", "Essie", "OPI",
+  "Vivara", "Pandora", "Life by Vivara", "Rommanel", "Rosana Semijoias",
+  "Calvin Klein", "Antonio Banderas", "Lancôme", "Dior", "Hugo Boss",
+]
+# true = só aceita produtos dessas marcas
+somente_marcas_favoritas = false
+
+# Palavras que fazem o robô DESCARTAR o produto
+palavras_proibidas = [
+  "réplica", "replica", "inspiração", "inspirado", "contratipo",
+  "similar", "1ª linha", "primeira linha", "importado paraguai",
+  "amostra", "decant", "tester",
+]
+
+# ---------------------------------------------------------------------
+#  ONDE POSTAR
+# ---------------------------------------------------------------------
+[telegram]
+ativo = false
+# @nome do canal (ex: "@achadinhosbeleza") ou o ID numérico
+canal = "@SEU_CANAL_AQUI"
+
+[whatsapp]
+# Gera a fila de posts que o Atalho do iPhone vai ler
+ativo = true
+
+# ---------------------------------------------------------------------
+#  MERCADO LIVRE (lojas oficiais, lidas direto do site)
+# ---------------------------------------------------------------------
+[mercadolivre]
+ativo = true
+por_rodada = 35           # quantas ofertas do Mercado Livre em cada rodada
+avaliacoes_minimas = 30   # no ML conta avaliações (o site não mostra vendidos na vitrine)
+# Marcas que entram primeiro em toda rodada (pela loja oficial ou pelo nome do produto), se tiver oferta boa
+lojas_prioridade = ["Too Faced", "Dior", "Benefit"]
+# Marcação de afiliada: preenchida a partir de um link de afiliada da dona
+matt_word = "lellabeauty"
+matt_tool = "16443474"
+
 [amazon]
+# sua etiqueta de afiliada da Amazon (Associados Amazon > "ID de rastreamento", ex.: lellabeauty-20)
 tag = "lellabeauty12-20"

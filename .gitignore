@@ -6,3 +6,5 @@ __pycache__/
 .env
 wa_grupos.txt
 pacote_pedidos/
+pacote/
+historico.db

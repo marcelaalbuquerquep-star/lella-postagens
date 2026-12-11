@@ -1,0 +1,86 @@
+name: Atualizar ofertas (busca)
+
+# Busca ofertas novas 2 vezes por dia: 8h e 17h de Brasília (11h e 20h UTC).
+# Roda aqui (repositório público = minutos grátis e sem limite).
+on:
+  schedule:
+    - cron: "7 11,20 * * *"
+  workflow_dispatch:
+    inputs:
+      novas:
+        description: "Quantas ofertas novas buscar (0 = só conferir preços)"
+        default: "28"
+
+permissions:
+  contents: write
+  id-token: write   # publicação confiável no npm (sem token)
+
+concurrency:
+  group: atualizar-ofertas
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pegar o histórico de preços (ramo "dados")
+        run: |
+          git fetch --depth 1 origin dados
+          git show origin/dados:historico.db > historico.db
+          ls -lh historico.db
+
+      - name: Instalar dependências
+        run: pip install pillow
+
+      - name: Buscar ofertas e conferir preços
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          NOVAS: ${{ github.event.inputs.novas || '28' }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          # continua a numeração das buscas antigas (a última foi a 126)
+          export RODADA=$((GITHUB_RUN_NUMBER + 126))
+          if [ "$NOVAS" = "0" ]; then python gerar_feed.py --sem-novas; else python gerar_feed.py -n "$NOVAS"; fi
+
+      - name: Guardar o histórico de preços
+        run: |
+          git config user.name "robo-lella"
+          git config user.email "robo-lella@users.noreply.github.com"
+          d=$(mktemp -d); cp historico.db "$d/"
+          ( cd "$d" && git init -q -b dados && git add historico.db && git -c user.name=robo-lella -c user.email=robo-lella@users.noreply.github.com commit -qm "Histórico $(date -u +%FT%H:%M)" )
+          git fetch -q "$d" dados && git push -f origin FETCH_HEAD:refs/heads/dados
+          git add recentes.json fotos_hd.json fotos_janela.json
+          git commit -m "Busca: recentes $(date -u +%Y-%m-%dT%H:%M)" || echo "nada novo"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin main && git push origin HEAD:main && break
+            sleep $((i * 5))
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Atualizar o npm (precisa ser 11.5+ pra publicação confiável)
+        run: npm install -g npm@latest
+
+      - name: Publicar o pacote de ofertas (npm)
+        working-directory: pacote
+        run: npm publish --access public
+
+      - name: Avisar o CDN que tem versão nova
+        run: |
+          sleep 20
+          for u in "npm/lella-ofertas@latest/feed.js" "npm/lella-ofertas/feed.js" "npm/lella-ofertas@latest/package.json"; do
+            curl -s "https://purge.jsdelivr.net/$u" | head -c 300; echo
+          done
