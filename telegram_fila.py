@@ -435,8 +435,25 @@ def frente(fix: list, escolhidos: list) -> list:
     return fix + [p for p in escolhidos if id(p[1]) not in ids]
 
 
+
+# Coisa que não é beleza (ferramenta, casa, carro...) nunca vai pro grupo, mesmo se estiver nos aprovados
+FORA_DO_NICHO = ("parafusadeira", "furadeira", "ferramenta", "limpeza pesada", "chave de fenda", "martelo",
+                 "alicate", "serra ", "broca", "automotiv", "carro", "moto ", "pneu", "pia ", "vaso sanitario",
+                 "vaso sanitário", "rodo", "vassoura", "mop", "panela", "frigideira", "churrasq", "pet ", "cachorro",
+                 "gato ", "racao", "ração", "aquario", "aquário", "tomada", "lampada", "lâmpada", "cabo usb",
+                 "carregador", "fone de ouvido", "capinha", "celular", "notebook", "teclado", "mouse")
+
+def fora_do_nicho(item: dict) -> bool:
+    m = re.search(r"🛍️?\s*(?:<b>|\*)?([^\n<*]+)", item.get("legenda", ""))
+    nome = f" {(m.group(1) if m else item.get('legenda', '')).lower()} "
+    return any(re.search(r"(?<!\w)" + re.escape(t.strip()) + (r"(?!\w)" if t.endswith(" ") else ""), nome) for t in FORA_DO_NICHO)
+
 def escolher(todos: list, quantas: int, ultimos: list) -> list:
     """Sorteia da fila toda, um de cada tipo, evitando os tipos do último post."""
+    fora = [p for p in todos if fora_do_nicho(p[1])]
+    for p in fora:
+        print(f"  (fora do nicho de beleza, não postei: {p[0]})")
+    todos = [p for p in todos if p not in fora]
     novos = [p for p in todos if p[1].get("_novo")]; velhos = [p for p in todos if not p[1].get("_novo")]
     random.shuffle(novos); random.shuffle(velhos)
     sorteio = novos + velhos          # o que nunca foi postado vai primeiro
