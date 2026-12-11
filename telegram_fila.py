@@ -97,12 +97,8 @@ def preco_shopee_agora(item: dict) -> bool:
         q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin offerLink } } }" % int(pid[7:])
         nos = shopee._chamar({"query": q}, tentativas=3)["productOfferV2"]["nodes"]
     except Exception as e:
-        print(f"  (Shopee não respondeu o preço de {pid}: {str(e)[:60]})")
-        try:
-            c = datetime.fromisoformat(str(item.get("conferido")).replace("Z", "+00:00"))
-            return agora - (c if c.tzinfo else c.replace(tzinfo=timezone.utc)) <= timedelta(hours=24)
-        except Exception:
-            return False
+        print(f"  (Shopee não respondeu o preço de {pid} agora, não postei: {str(e)[:60]})")
+        return False
     if not nos or not nos[0].get("priceMin"):
         print(f"  (Shopee: {pid} não está mais à venda, não postei)")
         return False
@@ -154,13 +150,15 @@ def preco_ml_agora(item: dict) -> bool:
     novo = _ml_pagina(pid.split("MLB")[-1], item.get("legenda"))
     if novo is None:
         try:
-            c = datetime.fromisoformat(str(item.get("conferido")).replace("Z", "+00:00"))
-            ok = agora - (c if c.tzinfo else c.replace(tzinfo=timezone.utc)) <= timedelta(hours=8)
+            pr = json.loads((Path(__file__).parent / "precos_ml.json").read_text())["precos"].get(pid) or {}
+            c = datetime.fromisoformat(str(pr.get("conferido_em")).replace("Z", "+00:00"))
+            if agora - (c if c.tzinfo else c.replace(tzinfo=timezone.utc)) <= timedelta(hours=3) and pr.get("preco"):
+                novo = round(float(pr["preco"]), 2)
         except Exception:
-            ok = False
-        if not ok:
-            print(f"  (Mercado Livre não abriu {pid} e o preço tem mais de 8h, não postei)")
-        return ok
+            pass
+    if novo is None:
+        print(f"  (Mercado Livre: não deu pra conferir o preço de {pid} agora, não postei)")
+        return False
     t = str(item.get("legenda") or "")
     antes = _preco_legenda(t)
     if antes is None:

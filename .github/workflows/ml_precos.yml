@@ -4,7 +4,7 @@ name: Preços do Mercado Livre
 # (7h, 12h e 17h de Brasília). Repositório público: minutos grátis ilimitados.
 on:
   schedule:
-    - cron: "41 10,15,20 * * *"
+    - cron: "50 9,11,14,15,17,20,22,23,0,1 * * *"   # 25 min antes de cada post do WhatsApp
   push:
     branches: [main]
     paths: ["entrada/precos-*.json"]   # botão "Conferir preços agora" do painel
