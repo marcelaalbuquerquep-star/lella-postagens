@@ -1,14 +1,13 @@
 name: Postar no Grupo VIP (WhatsApp)
 
-# Posta 5 aprovados no Grupo VIP às 7h, 9h, 12h, 13h, 15h, 18h, 20h, 21h, 22h e 23h (Brasília).
+# Posta 5 aprovados no Grupo VIP às 7h, 9h, 12h, 13h, 15h, 18h, 20h, 21h, 22h e 23h (Brasília), assim que o GitHub deixar.
 # Só posta depois de parear (wa_auth.enc existe) e com o grupo escolhido em whatsapp/config.json.
 on:
   schedule:
-    - cron: "17 10,12,15,16,18,21,23 * * *"
-    - cron: "17 0,1,2 * * *"
-    # reserva: se o relógio do GitHub pular o horário, posta 30 min depois (se já postou, não repete)
-    - cron: "47 10,12,15,16,18,21,23 * * *"
-    - cron: "47 0,1,2 * * *"
+    # o GitHub atrasa os horários fixos (às vezes mais de 1 hora): o robô olha a cada 10 min
+    # e posta assim que chega a hora de um post que ainda não saiu
+    - cron: "*/10 10-23 * * *"
+    - cron: "*/10 0-2 * * *"
   workflow_dispatch:
     inputs:
       modo:
@@ -45,7 +44,18 @@ jobs:
             # o relógio do GitHub atrasa: se já postou nos últimos 40 min (manual ou atrasado), não posta de novo
             git fetch -q origin main 2>/dev/null || true   # lê o último post mais recente (outra rodada pode ter acabado de postar)
             ultimo=$(git show origin/main:.whatsapp_ultimo 2>/dev/null || cat .whatsapp_ultimo 2>/dev/null || echo 0)
-            if [ "${{ github.event_name }}" = "schedule" ] && [ $(( $(date +%s) - ultimo )) -lt 2400 ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              # horários do post (Brasília): 7h 9h 12h 13h 15h 18h 20h 21h 22h 23h — posta se o horário já chegou e ainda não saiu
+              devido=$(python3 -c "
+          import time,datetime as d
+          agora=d.datetime.now(d.timezone(d.timedelta(hours=-3)))
+          hs=[h for h in (7,9,12,13,15,18,20,21,22,23) if agora.hour>=h]
+          if not hs: print(0)
+          else:
+              t=agora.replace(hour=hs[-1],minute=0,second=0,microsecond=0)
+              print(int(t.timestamp()) if (agora-t).total_seconds()<3*3600 else 0)")
+              if [ "$devido" = "0" ] || [ "$ultimo" -ge $(( devido - 600 )) ] || [ $(( $(date +%s) - ultimo )) -lt 1500 ]; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+            fi
           fi
       - uses: actions/setup-python@v5
         if: steps.ver.outputs.pular != '1'
