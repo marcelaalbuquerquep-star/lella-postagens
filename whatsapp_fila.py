@@ -99,7 +99,16 @@ def combina(item: dict, f: dict) -> bool:
         return sem_acento(item.get("marca")) == v or v in texto
     if f["tipo"] == "palavra":
         return v in texto
+    if f["tipo"] == "kit":
+        return eh_kit(item)
     return True
+
+
+def eh_kit(item: dict) -> bool:
+    """Kit/combo/estojo pelo nome do produto (não pela frase da legenda)."""
+    m = re.search(r"🛍️?\s*(?:<b>|\*)?([^\n<*]+)", str(item.get("legenda") or ""))
+    nome = sem_acento(m.group(1) if m else item.get("nome") or "")
+    return bool(re.search(r"\bkit\b|\bcombo\b|\bestojo\b|\bconjunto\b|\bcaixa presente\b|\bpresente\b", nome))
 
 
 def preparar(quantas: int):
