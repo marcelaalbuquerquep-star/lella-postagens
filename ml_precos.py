@@ -15,13 +15,17 @@ ARQ = PASTA / "precos_ml.json"
 
 
 def conferir_shopee(precos: dict, agora) -> int:
-    """Shopee: confere pela API o preço de cada produto da Shopee que está nos Aprovados."""
+    """Shopee: confere pela API o preço de cada produto da Shopee que está nos Aprovados ou foi compartilhado."""
     try:
         itens = json.loads((PASTA / "fila_telegram" / "_atual.json").read_text()).get("itens", {})
         from lojas import shopee
     except Exception as e:
         print("Shopee:", e); return 0
-    ids = [k for k in itens if k.startswith("shopee-") and k[7:].isdigit()]
+    try:   # e os que ela compartilhou pelo celular (mesmo antes de aprovar)
+        itens = list(itens) + [x["id"] for x in json.loads((PASTA / "pedidos.json").read_text()) if x.get("id")]
+    except Exception as e:
+        print("pedidos.json:", e)
+    ids = list(dict.fromkeys(k for k in itens if k.startswith("shopee-") and k[7:].isdigit()))
     n = 0
     for pid in ids:
         try:
@@ -54,7 +58,7 @@ def main():
     ARQ.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")))
     (PASTA / "precos_ml.js").write_text("window.LELLA_PRECOS_ML=" + json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
                                         .replace("<", "\\u003c") + ";\n")
-    print(f"Shopee: {shopee_n} preços dos Aprovados conferidos")
+    print(f"Shopee: {shopee_n} preços conferidos (Aprovados + compartilhados)")
     print(f"Mercado Livre: {len(lidos)} produtos lidos nas lojas oficiais; {len(precos)} preços guardados (últimos 3 dias)")
     try:   # mais vendidos por categoria (Shopee pela API, ML pelas lojas oficiais já lidas)
         import maisvendidos
