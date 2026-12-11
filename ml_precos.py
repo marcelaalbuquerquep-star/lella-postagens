@@ -14,6 +14,28 @@ PASTA = Path(__file__).parent
 ARQ = PASTA / "precos_ml.json"
 
 
+def conferir_shopee(precos: dict, agora) -> int:
+    """Shopee: confere pela API o preço de cada produto da Shopee que está nos Aprovados."""
+    try:
+        itens = json.loads((PASTA / "fila_telegram" / "_atual.json").read_text()).get("itens", {})
+        from lojas import shopee
+    except Exception as e:
+        print("Shopee:", e); return 0
+    ids = [k for k in itens if k.startswith("shopee-") and k[7:].isdigit()]
+    n = 0
+    for pid in ids:
+        try:
+            q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin } } }" % int(pid[7:])
+            nos = shopee._chamar({"query": q}, tentativas=2)["productOfferV2"]["nodes"]
+        except Exception as e:
+            print(f"  Shopee não respondeu {pid}: {str(e)[:60]}"); continue
+        if nos and nos[0].get("priceMin"):
+            precos[pid] = {"preco": round(float(nos[0]["priceMin"]), 2), "preco_original": None,
+                           "conferido_em": agora.isoformat()}
+            n += 1
+    return n
+
+
 def main():
     agora = datetime.now(timezone.utc)
     try:
@@ -27,17 +49,19 @@ def main():
         if p.preco:
             precos[f"mercadolivre-{p.id}"] = {"preco": p.preco, "preco_original": p.preco_original,
                                              "conferido_em": agora.isoformat()}
+    shopee_n = conferir_shopee(precos, agora)
     dados = {"em": agora.isoformat(), "precos": precos}
     ARQ.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")))
     (PASTA / "precos_ml.js").write_text("window.LELLA_PRECOS_ML=" + json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
                                         .replace("<", "\\u003c") + ";\n")
+    print(f"Shopee: {shopee_n} preços dos Aprovados conferidos")
     print(f"Mercado Livre: {len(lidos)} produtos lidos nas lojas oficiais; {len(precos)} preços guardados (últimos 3 dias)")
     try:   # mais vendidos por categoria (Shopee pela API, ML pelas lojas oficiais já lidas)
         import maisvendidos
         maisvendidos.gravar(maisvendidos.shopee(), maisvendidos.mercadolivre(lidos) if lidos else None)
     except Exception as e:
         print("mais vendidos:", e)
-    if not lidos:
+    if not lidos and not shopee_n:
         raise SystemExit("Nenhuma loja oficial abriu agora")
 
 

@@ -5,6 +5,9 @@ name: Preços do Mercado Livre
 on:
   schedule:
     - cron: "41 10,15,20 * * *"
+  push:
+    branches: [main]
+    paths: ["entrada/precos-*.json"]   # botão "Conferir preços agora" do painel
   workflow_dispatch:
 
 permissions:
@@ -20,6 +23,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
