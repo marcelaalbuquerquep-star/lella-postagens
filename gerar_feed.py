@@ -453,7 +453,8 @@ def main():
     (SAIDA / "package.json").write_text(json.dumps({
         "name": "lella-ofertas", "version": versao,
         "description": "Ofertas públicas da Lella Beauty · Achadinhos de Beleza (geradas automaticamente)",
-        "files": ["feed.js", "rodada.js", "s/"], "license": "UNLICENSED"}, indent=2))
+        "files": ["feed.js", "rodada.js", "s/"], "license": "UNLICENSED",
+        "repository": {"type": "git", "url": "https://github.com/marcelaalbuquerquep-star/lella-postagens"}}, indent=2))
     tam = (SAIDA / "feed.js").stat().st_size
     print(f"\n✅ pacote/feed.js: {len(novas)} novas, {len(precos)} preços, {tam // 1024} KB, versão {versao}")
 
