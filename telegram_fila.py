@@ -268,7 +268,7 @@ def _cat_do_texto(texto: str) -> str:
 
 def nome_chave(item: dict) -> str:
     """Nome do produto (linha 🛍️) normalizado: o mesmo produto com outro link conta como repetido."""
-    t = re.sub(r"<[^>]+>|[*~_]", "", str(item.get("legenda") or item.get("texto") or ""))
+    t = re.sub(r"<[^>]+>|[*~_]", "", html_unescape(str(item.get("legenda") or item.get("texto") or "")))   # &#x27; = ' (senão o mesmo nome vira 2)
     m = re.search(r"Por\s*R\$\s*([\d.,]+)", t)
     preco = m.group(1) if m else ""          # mesmo produto com preço diferente = pode postar de novo
     for l in t.split("\n"):
@@ -278,11 +278,23 @@ def nome_chave(item: dict) -> str:
     return str(item.get("id")) + " | " + preco
 
 
+def _limpa_chave(k: str) -> str:
+    """Chaves antigas guardadas com o código do apóstrofo (lx27huile) = a mesma de agora (lhuile)."""
+    nome, _, preco = k.partition(" | ")
+    return re.sub(r"x27|x22|quot\b|\bamp\b", "", nome).strip() + " | " + preco
+
+
 def historico(arq: Path) -> dict:
     try:
-        return json.loads(arq.read_text())
+        h = json.loads(arq.read_text())
     except Exception:
         return {"nomes": {}, "frases": []}
+    nomes = {}
+    for k, v in (h.get("nomes") or {}).items():
+        k2 = _limpa_chave(k)
+        nomes[k2] = max(v, nomes.get(k2, ""))
+    h["nomes"] = nomes
+    return h
 
 
 DIAS_MESMO_PRODUTO = 5    # o mesmo produto (qualquer preço) só volta no MESMO canal depois de 5 dias
