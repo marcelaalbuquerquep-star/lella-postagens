@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: sync-painel
   cancel-in-progress: false
@@ -23,11 +24,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Pôr na fila
+        id: fila
         run: |
           git pull -q --rebase origin main || true
           ult=$(ls entrada/painel-*.json 2>/dev/null | sort | tail -1)
           [ -z "$ult" ] && { echo "nada novo"; exit 0; }
           python telegram_sync.py "$ult"
+          # botão "⚡ Postar agora" do painel: posta no WhatsApp na hora, sem esperar o horário
+          python -c "import json,sys; d=json.load(open(sys.argv[1])); print('agora=' + ('1' if isinstance(d, dict) and d.get('postar_agora') else '0'))" "$ult" >> "$GITHUB_OUTPUT"
           python -c "import telegram_fila; telegram_fila.espelhar_whatsapp()"
           git rm -q --cached entrada/painel-*.json 2>/dev/null || true
           rm -f entrada/painel-*.json
@@ -39,3 +43,8 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -qm "Robô: aprovados do painel na fila [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep $((i*3)); done
+      - name: Postar agora no WhatsApp (botão do painel)
+        if: steps.fila.outputs.agora == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run whatsapp.yml --ref main -f modo=postar -f quantas=5
