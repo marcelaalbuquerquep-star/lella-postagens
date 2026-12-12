@@ -126,6 +126,23 @@ def reciclar(hist: dict, ja: set) -> list:
     return pares
 
 
+def fixados(hist, ja):
+    """📌 os que ela marcou no painel (próximo post ou um horário) entram mesmo se não estiverem na fila."""
+    try:
+        dados = json.loads((RAIZ / "fila_telegram" / "_atual.json").read_text())
+    except Exception:
+        return []
+    pares = [(None, {"id": k, **a, "loja": a.get("loja") or k.split("-")[0]})
+             for k, a in (dados.get("itens") or {}).items() if a.get("robo") and k not in ja]
+    if not pares:
+        return []
+    pares, _ = aplicar_atual(pares)
+    pares = [p for p in pares if not velho(p[1])]
+    pares = sem_repeticao(pares, hist, "whatsapp")
+    print(f"📌 Marcados no painel fora da fila que podem sair: {len(pares)}")
+    return pares
+
+
 def preparar(quantas: int):
     shutil.rmtree(LOTE, ignore_errors=True); LOTE.mkdir()
     conteudo, todos = ler()
@@ -141,6 +158,7 @@ def preparar(quantas: int):
         todos = sem_repeticao(todos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
     if len(todos) < quantas:   # fila curta: aprovados antigos voltam (5 dias sem postar no WhatsApp, preço conferido na hora)
         todos = list(todos) + reciclar(hist, {it.get("id") for _, it in todos})
+    todos = list(todos) + fixados(hist, {it.get("id") for _, it in todos})
     try:
         ultimos = json.loads(TIPOS.read_text())
     except Exception:
