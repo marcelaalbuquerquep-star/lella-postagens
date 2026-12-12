@@ -19,6 +19,9 @@ on:
       quantas:
         description: "Quantas ofertas postar agora"
         default: "5"
+      extra:
+        description: "1 = post extra do botão ⚡ Postar agora (não mexe nos horários fixos)"
+        default: "0"
 
 permissions:
   contents: write
@@ -94,7 +97,8 @@ jobs:
           node whatsapp/robo.mjs postar; r=$?
           set -e
           python whatsapp_fila.py confirmar   # tira da fila o que saiu, mesmo se deu erro no meio
-          date +%s > .whatsapp_ultimo
+          # post extra (botão ⚡ Postar agora) não conta como horário: os horários fixos continuam iguais
+          if [ "${{ github.event.inputs.extra || '0' }}" != "1" ]; then date +%s > .whatsapp_ultimo; fi
           exit $r
       - name: Guardar sessão e fila
         if: always() && steps.ver.outputs.pular != '1'

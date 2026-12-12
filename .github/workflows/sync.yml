@@ -47,4 +47,4 @@ jobs:
         if: steps.fila.outputs.agora == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run whatsapp.yml --ref main -f modo=postar -f quantas=5
+        run: gh workflow run whatsapp.yml --ref main -f modo=postar -f quantas=5 -f extra=1
