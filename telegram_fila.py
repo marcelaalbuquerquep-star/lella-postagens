@@ -400,6 +400,27 @@ def _preco_legenda(t: str):
     return float(m.group(1).replace(".", "").replace(",", ".")) if m else None
 
 
+def _brl(v: float) -> str:
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def corrigir_de(t: str, preco: float, de: float) -> str:
+    """Põe no texto o "De" da loja e o % OFF certo (texto do WhatsApp com ~ ~ ou do Telegram com <s>)."""
+    t = str(t or "")
+    off = int((1 - preco / de) * 100 + 1e-9)   # igual ao Mercado Livre: arredonda pra baixo
+    html = "<b>" in t or "<s>" in t
+    risc = f"<s>{_brl(de)}</s>" if html else f"~{_brl(de)}~"
+    if re.search(r"De\s*(?:<s>|~)\s*R\$\s*[\d.,]+\s*(?:</s>|~)", t):
+        t = re.sub(r"De\s*(?:<s>|~)\s*R\$\s*[\d.,]+\s*(?:</s>|~)", "De " + risc, t, count=1)
+    else:
+        t = re.sub(r"(💸\s*Por)", "De " + risc + "\n" + r"\1", t, count=1)
+    if re.search(r"\(\d+% OFF\)", t):
+        t = re.sub(r"\(\d+% OFF\)", f"({off}% OFF)", t, count=1)
+    else:
+        t = re.sub(r"(Por\s*(?:<b>|\*)\s*R\$\s*[\d.]+,\d{2}\s*(?:</b>|\*))", r"\1" + f"  ({off}% OFF)", t, count=1)
+    return t
+
+
 def precos_ml_agora(todos: list) -> list:
     """Mercado Livre: usa a conferência das lojas oficiais (precos_ml.json, feita 3x por dia).
     Mesmo preço do post = conta como conferido agora. Preço diferente = o post fica de fora
@@ -417,6 +438,9 @@ def precos_ml_agora(todos: list) -> list:
         if atual is not None and abs(atual - pr["preco"]) < 0.01:
             if str(pr["conferido_em"]) > str(it.get("conferido") or ""):
                 it["conferido"] = pr["conferido_em"]
+            de = pr.get("preco_original")
+            if de and de >= pr["preco"] * 1.05:      # o "De" é o riscado que a loja mostra agora
+                it["legenda"] = corrigir_de(it.get("legenda"), pr["preco"], de)
         else:
             it["conferido"] = None      # preço mudou: não posta com o preço errado
     return todos
