@@ -146,8 +146,8 @@ def buscar_novas(cfg, hist, n: int, ml_produtos=None) -> list[dict]:
             print(f"  📷 sem foto, fica pra próxima: {p.nome[:50]}")
             continue
         ref = hist.preco_referencia(p)
-        if not ref and p.loja == "mercadolivre" and p.preco_original and p.preco_original >= p.preco * 1.05:
-            ref = p.preco_original   # o riscado que o próprio Mercado Livre mostra na loja oficial
+        if p.loja == "mercadolivre" and p.preco_original and p.preco_original >= p.preco * 1.05:
+            ref = p.preco_original   # o riscado que o próprio Mercado Livre mostra na loja oficial (igual ao que a cliente vê)
         textos = legenda.montar(p, cfg, hist.menor_preco_30d(p), ref)
         oficial = legenda.eh_loja_oficial(p, filtros.marca_do_produto(p, cfg["busca"]["marcas_favoritas"]) or p.extras.get("marca"))
         off = round((1 - p.preco / ref) * 100) if ref else 0
