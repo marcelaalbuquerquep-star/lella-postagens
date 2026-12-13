@@ -1,31 +1,21 @@
-"""Teste: quais endereços do Mercado Livre deixam conferir o preço de UM produto (sem bloqueio)."""
-import re, urllib.request, urllib.parse, json
+"""Teste: a vitrine da loja oficial tem mais páginas que o robô consegue ler?"""
+import re, urllib.request, html
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-CASOS = [("4325928398", "corretivo maybelline instant age rewind", "maybelline"),
-         ("5650624654", "kit 3 lip oil mantecorp", "mantecorp"),
-         ("4706603480", "kerastase resistance ciment thermique", "kerastase"),
-         ("1933254928", "perfume rabanne olympea", "rabanne")]
 def abrir(u):
     try:
-        r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9", "Accept": "text/html,application/json"}), timeout=30)
-        return r.status, r.url, r.read().decode(errors="replace")
-    except urllib.error.HTTPError as e:
-        return e.code, u, ""
+        r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9", "Accept": "text/html"}), timeout=30)
+        return r.url, r.read().decode(errors="replace")
     except Exception as e:
-        return 0, u, str(e)[:80]
-for mid, nome, loja in CASOS:
-    q = urllib.parse.quote(nome.replace(" ", "-"))
-    urls = {
-        "produto": f"https://produto.mercadolivre.com.br/MLB-{mid}",
-        "lista_nome": f"https://lista.mercadolivre.com.br/{q}",
-        "lista_loja_nome": f"https://lista.mercadolivre.com.br/{q}_Loja_{loja}",
-        "loja_pag2": f"https://lista.mercadolivre.com.br/_Loja_{loja}_Desde_49_NoIndex_True",
-        "api_items": f"https://api.mercadolibre.com/items?ids=MLB{mid}",
-    }
-    for k, u in urls.items():
-        st, fim, h = abrir(u)
-        achou = f"MLB{mid}" in h or f"MLB-{mid}" in h
-        bloq = "account-verification" in fim or "suspicious" in h[:5000].lower()
-        i = max(h.find(f"MLB{mid}"), h.find(f"MLB-{mid}"))
-        preco = re.search(r'aria-label="Agora: ([^"]+)"', h[i:i+8000]) if i >= 0 else None
-        print(f"{mid} {k:16} status={st} bloqueio={bloq} achou_produto={achou} preco={preco.group(1) if preco else '-'} tam={len(h)} fim={fim[:70]}")
+        return u, ""
+for slug in ["maybelline", "kerastase"]:
+    fim, h = abrir(f"https://www.mercadolivre.com.br/loja/{slug}")
+    n = h.count("poly-card__portada")
+    ids = set(re.findall(r"MLB-?(\d{8,})", h))
+    print(slug, "vitrine:", n, "cards", len(ids), "ids", "bloq" if "account-verification" in fim else "")
+    links = set(html.unescape(x) for x in re.findall(r'href="([^"]*(?:Desde|page=|pagina|_Loja_|/lista|ver-todos|ver todos)[^"]*)"', h, re.I))
+    for l in list(links)[:12]: print("   link:", l[:160])
+    for extra in [f"https://www.mercadolivre.com.br/loja/{slug}?page=2", f"https://www.mercadolivre.com.br/loja/{slug}/_Desde_49",
+                  f"https://www.mercadolivre.com.br/loja/{slug}/lista", f"https://www.mercadolivre.com.br/loja/{slug}/ofertas"]:
+        f2, h2 = abrir(extra)
+        ids2 = set(re.findall(r"MLB-?(\d{8,})", h2))
+        print("  ", extra[38:], "->", f2[:70], "cards", h2.count("poly-card__portada"), "novos ids", len(ids2 - ids), "bloq" if "account-verification" in f2 else "")
