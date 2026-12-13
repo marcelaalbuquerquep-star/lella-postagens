@@ -450,10 +450,14 @@ def main():
         "window.LELLA_FEED = " + json.dumps(feed, ensure_ascii=False).replace("</", "<\\/") + ";\n")
     # arquivinho de 1 linha: o painel confere qual é a rodada mais nova sem baixar o feed inteiro
     (SAIDA / "rodada.js").write_text(f"window.LELLA_RODADA = {json.dumps(rodada)};\n")
+    # preços do Mercado Livre conferidos nas lojas oficiais vão junto (o painel lê daqui, que sempre carrega)
+    pm = Path(__file__).with_name("precos_ml.js")
+    if pm.exists():
+        (SAIDA / "precos_ml.js").write_text(pm.read_text())
     (SAIDA / "package.json").write_text(json.dumps({
         "name": "lella-ofertas", "version": versao,
         "description": "Ofertas públicas da Lella Beauty · Achadinhos de Beleza (geradas automaticamente)",
-        "files": ["feed.js", "rodada.js", "s/"], "license": "UNLICENSED",
+        "files": ["feed.js", "rodada.js", "precos_ml.js", "s/"], "license": "UNLICENSED",
         "repository": {"type": "git", "url": "https://github.com/marcelaalbuquerquep-star/lella-postagens"}}, indent=2))
     tam = (SAIDA / "feed.js").stat().st_size
     print(f"\n✅ pacote/feed.js: {len(novas)} novas, {len(precos)} preços, {tam // 1024} KB, versão {versao}")
