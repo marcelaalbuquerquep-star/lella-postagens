@@ -94,7 +94,7 @@ def preco_shopee_agora(item: dict) -> bool:
     agora = datetime.now(timezone.utc)
     try:
         from lojas import shopee
-        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin offerLink } } }" % int(pid[7:])
+        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin priceDiscountRate offerLink } } }" % int(pid[7:])
         nos = shopee._chamar({"query": q}, tentativas=3)["productOfferV2"]["nodes"]
     except Exception as e:
         print(f"  (Shopee não respondeu o preço de {pid} agora, não postei: {str(e)[:60]})")
@@ -106,6 +106,9 @@ def preco_shopee_agora(item: dict) -> bool:
     t = str(item.get("legenda") or "")
     antes = _preco_legenda(t)
     if antes is None:
+        return False
+    if not int(nos[0].get("priceDiscountRate") or 0) and novo > antes * 1.15:
+        print(f"  (Shopee: promoção de {pid} acabou ({_brl(antes)} → {_brl(novo)}), não postei)")
         return False
     if abs(antes - novo) >= 0.01:
         t = re.sub(r"De\s*(?:<s>|~)\s*R\$\s*[\d.,]+\s*(?:</s>|~)\s*\n", "", t)
