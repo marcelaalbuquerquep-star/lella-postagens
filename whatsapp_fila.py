@@ -20,6 +20,18 @@ TIPOS = RAIZ / ".whatsapp_tipos.json"
 HIST = RAIZ / ".whatsapp_historico.json"
 
 
+def com_pix(texto: str, pid: str) -> str:
+    """Shopee: avisa que no Pix pode sair mais barato (a Shopee dá desconto extra no Pix na hora de pagar)."""
+    if not str(pid).startswith("shopee-") or "pix" in texto.lower():
+        return texto
+    linhas = texto.split("\n")
+    for i, l in enumerate(linhas):
+        if "R$" in l and "Por" in l:
+            linhas.insert(i + 1, "💠 No Pix pode sair ainda mais barato")
+            return "\n".join(linhas)
+    return texto
+
+
 def para_whatsapp(legenda: str) -> str:
     """Legenda do Telegram (HTML) -> texto do WhatsApp (*negrito* e ~riscado~)."""
     t = str(legenda or "").replace("https://tinyurl.com/lellabeauty", "https://lellabeauty.github.io")
@@ -189,7 +201,7 @@ def preparar(quantas: int):
             print(f"  (sem foto, não vai: {item.get('id')})")
             sem_foto.add(item.get("id")); continue
         nome = f"{i}.jpg"; (LOTE / nome).write_bytes(foto)
-        lote.append({"id": item["id"], "tipo": tipo(item), "texto": variar_frase(para_whatsapp(item.get("legenda")), hist),
+        lote.append({"id": item["id"], "tipo": tipo(item), "texto": com_pix(variar_frase(para_whatsapp(item.get("legenda")), hist), item["id"]),
                      "foto": nome, "chave": nome_chave(item)})
     (LOTE / "lote.json").write_text(json.dumps(lote, ensure_ascii=False))
     if sem_foto:
