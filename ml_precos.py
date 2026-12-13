@@ -15,28 +15,48 @@ ARQ = PASTA / "precos_ml.json"
 
 
 def conferir_shopee(precos: dict, agora) -> int:
-    """Shopee: confere pela API o preço de cada produto da Shopee que está nos Aprovados ou foi compartilhado."""
+    """Shopee: confere pela API o preço de TUDO da Shopee que está no painel (Revisar, Aprovados e compartilhados).
+    Roda antes de cada post: produto sem promoção ou que sumiu vai pra Lixeira no painel; se a promoção voltar, volta."""
     try:
         itens = json.loads((PASTA / "fila_telegram" / "_atual.json").read_text()).get("itens", {})
         from lojas import shopee
     except Exception as e:
         print("Shopee:", e); return 0
+    itens = list(itens)
     try:   # e os que ela compartilhou pelo celular (mesmo antes de aprovar)
-        itens = list(itens) + [x["id"] for x in json.loads((PASTA / "pedidos.json").read_text()) if x.get("id")]
+        itens += [x["id"] for x in json.loads((PASTA / "pedidos.json").read_text()) if x.get("id")]
     except Exception as e:
         print("pedidos.json:", e)
+    try:   # e tudo que o robô sugeriu nos últimos 15 dias (é o que está em Revisar)
+        import sqlite3
+        desde = (datetime.now() - timedelta(days=15)).isoformat()
+        con = sqlite3.connect(PASTA / "historico.db")
+        itens += ["shopee-" + str(r[0]) for r in con.execute(
+            "SELECT DISTINCT id FROM postados WHERE loja='shopee' AND quando>=?", (desde,))]
+    except Exception as e:
+        print("histórico:", e)
     ids = list(dict.fromkeys(k for k in itens if k.startswith("shopee-") and k[7:].isdigit()))
-    n = 0
-    for pid in ids:
+
+    def um(pid):
+        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin priceDiscountRate } } }" % int(pid[7:])
         try:
-            q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin } } }" % int(pid[7:])
-            nos = shopee._chamar({"query": q}, tentativas=2)["productOfferV2"]["nodes"]
+            return pid, shopee._chamar({"query": q}, tentativas=2)["productOfferV2"]["nodes"]
         except Exception as e:
-            print(f"  Shopee não respondeu {pid}: {str(e)[:60]}"); continue
-        if nos and nos[0].get("priceMin"):
-            precos[pid] = {"preco": round(float(nos[0]["priceMin"]), 2), "preco_original": None,
-                           "conferido_em": agora.isoformat()}
-            n += 1
+            print(f"  Shopee não respondeu {pid}: {str(e)[:60]}"); return pid, None
+
+    from concurrent.futures import ThreadPoolExecutor
+    n = 0
+    with ThreadPoolExecutor(3) as ex:
+        for pid, nos in ex.map(um, ids):
+            if nos is None:
+                continue
+            if not nos:
+                precos[pid] = {"sumiu": True, "conferido_em": agora.isoformat()}; n += 1
+            elif nos[0].get("priceMin"):
+                precos[pid] = {"preco": round(float(nos[0]["priceMin"]), 2), "preco_original": None,
+                               "desconto_api": int(nos[0].get("priceDiscountRate") or 0), "conferido_em": agora.isoformat()}
+                n += 1
+    print(f"Shopee: {n} de {len(ids)} conferidos")
     return n
 
 
