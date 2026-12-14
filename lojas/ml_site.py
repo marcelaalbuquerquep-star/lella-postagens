@@ -62,6 +62,24 @@ E_PERFUME = re.compile(r"(?i)perfume|eau de|parfum|col[oô]nia|body splash|desod
 E_APARELHO = re.compile(r"(?i)secador|escova (secadora|rotativa|alisadora|modeladora)|chapinha|prancha|alisador|babyliss|modelador|cachos|difusor|air ?wrap|supersonic|airstrait")
 
 
+
+def ler_cupom(bloco: str) -> tuple[str, float | None]:
+    """Cupom que a loja mostra no produto: '15% OFF', 'R$ 15 OFF' ou 'R$ 204,90 com cupom'."""
+    i = bloco.find("poly-coupons")
+    if i < 0:
+        return "", None
+    t = html.unescape(re.sub(r"<[^>]+>", "", bloco[i:i + 1500]))
+    t = re.sub(r"\s+", " ", t)
+    off = re.search(r"((?:R\$ ?[\d.,]+)|(?:\d+ ?%)) ?OFF", t, re.I)
+    com = re.search(r"R\$ ?([\d.]+)(?: ?, ?(\d{2}))? ?com cupom", t, re.I)
+    preco = None
+    if com:
+        try:
+            preco = float(com.group(1).replace(".", "") + "." + (com.group(2) or "00"))
+        except ValueError:
+            preco = None
+    return ((off.group(1).replace(" %", "%") + " OFF") if off else ""), preco
+
 def _abrir(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9",
                                                "Accept": "text/html,application/xhtml+xml"})
@@ -132,11 +150,7 @@ def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produt
         nota = re.search(r'poly-reviews__rating"[^>]*>([\d.]+)<', bloco)
         aval = re.search(r'poly-reviews__total"[^>]*>\(([\d.]+)\)<', bloco)
         img = re.search(r'class="poly-component__picture"[^>]*?(?:data-src|src)="(https://[^"]+)"', bloco)
-        cup = re.search(r'poly-coupons__pill[^>]*>(?:\s*<[^>]+>)*\s*([^<]{3,40})<', bloco)
-        cupom_produto = ""
-        if cup:
-            mm = re.search(r"((?:R\$\s*[\d.,]+)|(?:\d+%))\s*OFF", cup.group(1), re.I)
-            cupom_produto = (mm.group(1).replace("  ", " ") + " OFF") if mm else ""
+        cupom_produto, cupom_preco = ler_cupom(bloco)
         destaque = re.search(r'poly-component__highlight"[^>]*>(?:<svg.*?</svg>)?\s*([^<]+)<', bloco)
         preco = _valor(agora.group(1))
         produtos.append(Produto(
@@ -147,7 +161,7 @@ def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produt
             imagem=img.group(1) if img else "",
             link_afiliado=com_afiliado(link, afiliado, pid), loja_nome=f"Loja oficial {marca}", selo="Loja Oficial",
             extras={"marca": marca, "multimarcas": slug in MULTIMARCAS, "avaliacoes": int(aval.group(1).replace(".", "")) if aval else 0,
-                    "destaque": destaque.group(1).strip() if destaque else "", "frete_gratis": frete_gratis(bloco), "cupom_produto": cupom_produto,
+                    "destaque": destaque.group(1).strip() if destaque else "", "frete_gratis": frete_gratis(bloco), "cupom_produto": cupom_produto, "cupom_preco": cupom_preco,
                     "link_limpo": link.split("#")[0]},
         ))
     return produtos

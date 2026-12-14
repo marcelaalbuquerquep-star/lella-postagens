@@ -99,6 +99,7 @@ def main():
     for p in lidos:
         if p.preco:
             precos[f"mercadolivre-{p.id}"] = {"preco": p.preco, "preco_original": p.preco_original,
+                                             "cupom": p.extras.get("cupom_produto") or "", "cupom_preco": p.extras.get("cupom_preco"),
                                              "conferido_em": agora.isoformat()}
     shopee_n = conferir_shopee(precos, agora)
     ml_comp = conferir_ml_compartilhados(precos, agora)

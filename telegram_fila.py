@@ -447,6 +447,24 @@ def corrigir_de(t: str, preco: float, de: float) -> str:
     return t
 
 
+def com_cupom(legenda: str, off: str, preco_cupom, preco: float) -> str:
+    """Põe (ou atualiza) a linha do cupom logo abaixo do preço. Sem cupom na loja agora = tira a linha antiga."""
+    linhas = [l for l in str(legenda or "").split("\n") if not (l.startswith("🎟") and "upom" in l)]
+    nova = ""
+    if preco_cupom and preco_cupom < preco - 0.01:
+        v = f"{preco_cupom:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        nova = f"🎟️ <b>Com cupom: R$ {v}</b> (é só ativar o cupom na página do produto)"
+    elif off:
+        nova = f"🎟️ Cupom de <b>{off}</b> na página do produto (é só ativar)"
+    if nova:
+        for i, l in enumerate(linhas):
+            if "R$" in l and "Por" in l:
+                linhas.insert(i + 1, nova); break
+        else:
+            return legenda
+    return "\n".join(linhas)
+
+
 def precos_ml_agora(todos: list) -> list:
     """Mercado Livre: usa a conferência das lojas oficiais (precos_ml.json, feita 3x por dia).
     Mesmo preço do post = conta como conferido agora. Preço diferente = o post fica de fora
@@ -467,6 +485,8 @@ def precos_ml_agora(todos: list) -> list:
             de = pr.get("preco_original")
             if de and de >= pr["preco"] * 1.05:      # o "De" é o riscado que a loja mostra agora
                 it["legenda"] = corrigir_de(it.get("legenda"), pr["preco"], de)
+            if "cupom" in pr:                         # cupom que a loja mostra agora (tira o que acabou)
+                it["legenda"] = com_cupom(it.get("legenda"), pr.get("cupom"), pr.get("cupom_preco"), pr["preco"])
         else:
             it["conferido"] = None      # preço mudou: não posta com o preço errado
     return todos
