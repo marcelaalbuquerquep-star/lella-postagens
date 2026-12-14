@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from telegram_fila import escolhidos_agora, frente, preco_shopee_agora, aplicar_atual, nome_chave, escolher, foto_do_produto, historico, lembrar, sem_repeticao, tipo, variar_frase
@@ -230,6 +231,7 @@ def confirmar():
 
 if __name__ == "__main__":
     if sys.argv[1] == "preparar":
-        preparar(int(sys.argv[2]) if len(sys.argv) > 2 else 2)
+        preparar(int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].strip() else
+                 (8 if datetime.now(timezone(timedelta(hours=-3))).hour < 16 else 7))   # 15 por dia: 8 às 12h, 7 às 20h
     else:
         confirmar()
