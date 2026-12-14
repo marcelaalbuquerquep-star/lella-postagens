@@ -161,7 +161,11 @@ def so_categorias():
     """Categorias marcadas no painel (aba Próximos posts); senão whatsapp/config.json "so_categorias":
     {"ate": "AAAA-MM-DD", "lista": [...]} -> só essas categorias até esse dia (Brasília). [] = todas."""
     try:
-        cats = json.loads(PLANO.read_text()).get("categorias")
+        plano = json.loads(PLANO.read_text())
+        h = datetime.now(timezone(timedelta(hours=-3))).hour
+        por_h = plano.get("categorias_horario") or {}
+        slot = max([int(k) for k in por_h if str(k).isdigit() and int(k) <= h + 1] or [-1])   # post deste horário (o GitHub atrasa)
+        cats = por_h.get(str(slot)) if slot >= 0 else plano.get("categorias")
         if isinstance(cats, list):
             return [c for c in cats if isinstance(c, str)]
     except Exception:
@@ -265,6 +269,6 @@ def confirmar():
 if __name__ == "__main__":
     if sys.argv[1] == "preparar":
         preparar(int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].strip() else
-                 10)   # 60 por dia: 10 às 9h, 11h, 13h, 15h, 18h e 21h
+                 20)   # 60 por dia: 20 às 12h, 17h e 20h
     else:
         confirmar()
