@@ -66,19 +66,25 @@ def gerar(ofertas: list, saida: Path, titulo: str | None = None) -> Path:
         _cartao([("Link de todos", 140, story.VINHO, True), ("NA BIO", 110, story.VINHO, False),
                  ("Preços conferidos hoje.", 52, "#3b1220", False), ("Podem mudar a qualquer momento.", 42, "#7d5f66", False)],
                 "Entre no Grupo VIP").save(tmp / "fim.png"); cenas.append(("fim.png", 2.5, False))
-        partes = []
-        for n, (arq, seg, zoom) in enumerate(cenas):
-            out = tmp / f"p{n}.mp4"
-            q = int(seg * FPS)
-            vf = (f"scale=2160:-1,zoompan=z='min(1+0.0009*on,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={q}:s={W}x{H}:fps={FPS}"
-                  if zoom else f"scale={W}:{H},fps={FPS}")
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", str(tmp / arq), "-t", str(seg),
-                            "-vf", vf + ",format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out)], check=True)
-            partes.append(out)
-        lista = tmp / "lista.txt"
-        lista.write_text("".join(f"file '{p}'\n" for p in partes))
-        saida = Path(saida)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista),
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                        "-movflags", "+faststart", str(saida)], check=True)
+        juntar(tmp, cenas, saida)
+    return saida
+
+
+def juntar(tmp: Path, cenas: list, saida) -> Path:
+    """Junta as cenas (arquivo, segundos, zoom) num mp4 vertical."""
+    partes = []
+    for n, (arq, seg, zoom) in enumerate(cenas):
+        out = tmp / f"p{n}.mp4"
+        q = int(seg * FPS)
+        vf = (f"scale=2160:-1,zoompan=z='min(1+0.0009*on,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={q}:s={W}x{H}:fps={FPS}"
+              if zoom else f"scale={W}:{H},fps={FPS}")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", str(tmp / arq), "-t", str(seg),
+                        "-vf", vf + ",format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out)], check=True)
+        partes.append(out)
+    lista = tmp / "lista.txt"
+    lista.write_text("".join(f"file '{p}'\n" for p in partes))
+    saida = Path(saida)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista),
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(saida)], check=True)
     return saida

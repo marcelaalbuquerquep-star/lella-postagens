@@ -1,0 +1,59 @@
+name: TikTok (vídeos nos rascunhos)
+
+# 2 vídeos por dia (12h40 e 20h40 de Brasília) com 3 achadinhos cada, enviados para os RASCUNHOS
+# da conta da Lella pela API oficial do TikTok. Nada é publicado sozinho.
+# "conectar": usado uma vez, com o código que aparece na página lellabeauty.github.io/tiktok.html.
+on:
+  schedule:
+    - cron: "40 15,23 * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "enviar, conectar ou chave"
+        default: "enviar"
+      codigo:
+        description: "Código da página Conectar TikTok (só no modo conectar)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tiktok
+  cancel-in-progress: false
+
+jobs:
+  tiktok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar
+        run: |
+          pip install -q pillow
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+      - name: TikTok
+        env:
+          PYTHONUNBUFFERED: "1"
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          MODO: ${{ github.event.inputs.modo || 'enviar' }}
+          CODIGO: ${{ github.event.inputs.codigo }}
+        run: |
+          case "$MODO" in
+            conectar) python tiktok.py conectar "$CODIGO" ;;
+            chave) python -c "import json,os; json.dump({'client_key': os.environ['TIKTOK_CLIENT_KEY']}, open('tiktok_publico.json','w'))" ;;
+            *) if [ -f tiktok_auth.enc ]; then python tiktok.py; else echo "TikTok ainda não conectado."; fi ;;
+          esac
+      - name: Guardar
+        run: |
+          git config user.name "robo-lella"; git config user.email "robo-lella@users.noreply.github.com"
+          for f in tiktok_auth.enc tiktok_enviados.json tiktok_publico.json; do [ -e "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          git commit -qm "TikTok: rascunho enviado"
+          for i in 1 2 3 4; do git push -q && break; git pull -q --rebase; done
