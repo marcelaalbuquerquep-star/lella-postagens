@@ -87,7 +87,7 @@ def guardar_atual(ofertas: list) -> bool:
             continue
         atual[o["id"]] = {"legenda": str(o.get("legenda") or legenda(o))[:1024], "conferido": o.get("preco_conferido_em"),
                           "loja": o.get("loja"), "foto_id": o.get("foto_id"), "marca": o.get("marca"),
-                          "story": o.get("story"), "robo": o.get("robo_quando") or None,
+                          "story": o.get("story"), "robo": o.get("robo_quando") or None, "robo_em": o.get("robo_em") or None, "robo_pos": o.get("robo_pos"), "robo_auto": bool(o.get("robo_auto")),
                           "postado": o.get("postado") or None}
     if not atual:
         return False

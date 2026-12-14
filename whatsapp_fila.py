@@ -178,6 +178,66 @@ def so_categorias():
     return list(c.get("lista") or []) if c.get("ate") and hoje <= c["ate"] else []
 
 
+def slot_agora() -> int:
+    """Qual post é este: 12, 17 ou 20 (o GitHub às vezes atrasa ou adianta um pouco)."""
+    h = datetime.now(timezone(timedelta(hours=-3))).hour
+    return max([x for x in (12, 17, 20) if x <= h + 1] or [20])
+
+
+def do_painel(hist) -> tuple[list, set]:
+    """A lista que ela montou na aba Próximos posts para ESTE post, na ordem do painel.
+    'proximo' = vai no próximo post; '12'/'17'/'20' = vai nesse horário (marcado depois do horário de hoje = é pra amanhã).
+    Escolha do painel não passa pelos filtros de categoria/marca/parecido (o painel já cuidou disso):
+    só fica de fora o que já saiu no WhatsApp nos últimos 5 dias, preço velho ou sem promoção.
+    Devolve (pares deste post, ids reservados para outros posts)."""
+    try:
+        dados = json.loads((RAIZ / "fila_telegram" / "_atual.json").read_text())
+    except Exception:
+        return [], set()
+    br = timezone(timedelta(hours=-3))
+    agora = datetime.now(br)
+    slot = slot_agora()
+    hora_slot = agora.replace(hour=slot, minute=0, second=0, microsecond=0)
+    deste, reservados = [], set()
+    for k, a in (dados.get("itens") or {}).items():
+        r = str(a.get("robo") or "")
+        if not r:
+            continue
+        if r == "proximo":
+            deste.append((-1, a.get("robo_pos") or 0, k, a)); continue
+        if not r.isdigit():
+            continue
+        try:
+            marcado = datetime.fromisoformat(str(a.get("robo_em")).replace("Z", "+00:00")).astimezone(br)
+        except Exception:
+            marcado = None
+        if int(r) == slot and (marcado is None or marcado < hora_slot + timedelta(minutes=50)):
+            deste.append((0, a.get("robo_pos") or 0, k, a))
+        else:
+            reservados.add(k)      # é de outro post (ex.: 12h/17h de amanhã): não sai agora
+    deste.sort(key=lambda x: (x[0], float(x[1] or 0)))
+    pares = [(None, {"id": k, **a, "loja": a.get("loja") or k.split("-")[0]}) for _, _, k, a in deste]
+    pares, _ = aplicar_atual(pares)
+    pares = [p for p in pares if not velho(p[1])]
+    lim = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    nomes = hist.get("nomes", {})
+    ja = {nome_chave_base(k) for k, v in nomes.items() if v >= lim}
+    ok, vistos = [], set()
+    for par in pares:
+        it = par[1]
+        pos = str((it.get("postado") or {}).get("whatsapp") or "")
+        n = nome_chave_base(nome_chave(it))
+        if it["id"] in vistos or n in ja or (pos and pos >= lim):
+            continue
+        vistos.add(it["id"]); ok.append(par)
+    print(f"📌 Lista do painel para o post das {slot}h: {len(ok)} (marcados: {len(deste)}; reservados pra outro post: {len(reservados)})")
+    return ok, reservados
+
+
+def nome_chave_base(k: str) -> str:
+    return str(k).split(" | ")[0]
+
+
 def preparar(quantas: int):
     shutil.rmtree(LOTE, ignore_errors=True); LOTE.mkdir()
     conteudo, todos = ler()
@@ -195,7 +255,9 @@ def preparar(quantas: int):
         todos = sem_repeticao(validos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
     if len(todos) < quantas:   # fila curta: aprovados antigos voltam (5 dias sem postar no WhatsApp, preço conferido na hora)
         todos = list(todos) + reciclar(hist, {it.get("id") for _, it in todos})
-    todos = list(todos) + fixados(hist, {it.get("id") for _, it in todos})
+    painel, reservados = do_painel(hist)
+    ids_painel = {it["id"] for _, it in painel}
+    todos = [par for par in todos if par[1].get("id") not in reservados and par[1].get("id") not in ids_painel]
     so = so_categorias()
     if so:
         todos = [par for par in todos if tipo(par[1]) in so or ("kit" in so and eh_kit(par[1]))]
@@ -214,7 +276,7 @@ def preparar(quantas: int):
             escolhidos += escolher(resto, quantas - len(escolhidos), ultimos)
     else:
         escolhidos = escolher(todos, quantas, ultimos)
-    escolhidos = frente(escolhidos_agora(todos), escolhidos)     # 📌 escolhidos no painel vão primeiro
+    escolhidos = painel + escolhidos     # 📌 a lista do painel vai primeiro, na ordem dela; o robô só completa
     # sobra de candidatos pra trocar os que não têm foto (sem foto não posta)
     ja = {id(it) for _, it in escolhidos}
     reserva = certos if (f and not completar) else todos
