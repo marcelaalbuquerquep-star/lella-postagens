@@ -48,6 +48,7 @@ jobs:
           if [ -n "$CODIGO" ]; then MODO=conectar; fi
           case "$MODO" in
             conectar) python tiktok.py conectar "$CODIGO" ;;
+            teste) python tiktok.py montar /tmp/t.mp4 && ls -la /tmp/t.mp4 ;;
             chave) python -c "import json,os; json.dump({'client_key': os.environ['TIKTOK_CLIENT_KEY']}, open('tiktok_publico.json','w'))" ;;
             *) if [ -f tiktok_auth.enc ]; then python tiktok.py; else echo "TikTok ainda não conectado."; fi ;;
           esac
