@@ -12,7 +12,7 @@ on:
         description: "enviar, conectar ou chave"
         default: "enviar"
       codigo:
-        description: "Código da página Conectar TikTok (só no modo conectar)"
+        description: "Cole aqui o código da página Conectar TikTok"
         default: ""
 
 permissions:
@@ -45,6 +45,7 @@ jobs:
           MODO: ${{ github.event.inputs.modo || 'enviar' }}
           CODIGO: ${{ github.event.inputs.codigo }}
         run: |
+          if [ -n "$CODIGO" ]; then MODO=conectar; fi
           case "$MODO" in
             conectar) python tiktok.py conectar "$CODIGO" ;;
             chave) python -c "import json,os; json.dump({'client_key': os.environ['TIKTOK_CLIENT_KEY']}, open('tiktok_publico.json','w'))" ;;
