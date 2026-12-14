@@ -2,7 +2,7 @@
 //   node robo.mjs parear <numero>   -> pede o código de 8 letras e espera ela digitar no celular
 //   node robo.mjs postar            -> posta o lote que o whatsapp_fila.py preparou (lote/lote.json)
 // A sessão fica criptografada em ../wa_auth.enc (chave tirada de um segredo que já existe).
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from "baileys";
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, prepareWAMessageMedia } from "baileys";
 import pino from "pino";
 import fs from "node:fs";
 import path from "node:path";
@@ -113,6 +113,20 @@ async function parear(numero) {
   guardarSessao();
 }
 
+/* Post no formato "cartão": foto grande + nome do produto em cima, texto embaixo (a prévia do link, feita com a nossa foto) */
+async function cartao(sock, item) {
+  const link = (item.texto.match(/https?:\/\/\S+/) || [])[0];
+  if (!link) return null;
+  const linhaNome = item.texto.split("\n").find(l => l.includes("🛍")) || "";
+  const titulo = linhaNome.replace(/🛍️?/g, "").replace(/[*_~]/g, "").trim() || "Oferta Lella Beauty";
+  const { imageMessage } = await prepareWAMessageMedia({ image: { url: path.join(LOTE, item.foto) } },
+    { upload: sock.waUploadToServer, mediaTypeOverride: "thumbnail-link" });
+  if (!imageMessage || !imageMessage.jpegThumbnail) return null;
+  return { text: item.texto, linkPreview: {
+    "canonical-url": link, "matched-text": link, title: titulo, description: "Lella Beauty · Achadinhos de Beleza",
+    jpegThumbnail: imageMessage.jpegThumbnail ? Buffer.from(imageMessage.jpegThumbnail) : undefined, highQualityThumbnail: imageMessage } };
+}
+
 async function postar() {
   if (!abrirSessao()) { console.log("Ainda não conectado (falta parear)."); return; }
   const lote = JSON.parse(fs.readFileSync(path.join(LOTE, "lote.json"), "utf8"));
@@ -135,7 +149,8 @@ async function postar() {
     try {
       await sock.sendPresenceUpdate("composing", alvo.id).catch(() => {});
       await espera(2000 + Math.random() * 2000);
-      const msg = item.foto ? { image: fs.readFileSync(path.join(LOTE, item.foto)), caption: item.texto } : { text: item.texto };
+      const msg = (item.foto && await cartao(sock, item).catch(e => { console.log("  (cartão não deu, vai foto+texto: " + String(e?.message || e).slice(0, 60) + ")"); return null; }))
+        || (item.foto ? { image: fs.readFileSync(path.join(LOTE, item.foto)), caption: item.texto } : { text: item.texto });
       const m = await sock.sendMessage(alvo.id, msg);
       if (m?.key?.id) enviadas.set(m.key.id, m.message);
       ok.push(item.id);
