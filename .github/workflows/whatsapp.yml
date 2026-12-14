@@ -1,6 +1,6 @@
 name: Postar no Grupo VIP (WhatsApp)
 
-# Posta 15 aprovados por dia no Rascunho: 8 às 12h e 7 às 20h (Brasília), assim que o GitHub deixar.
+# Posta 30 aprovados por dia no Rascunho: 15 às 12h e 15 às 20h (Brasília), assim que o GitHub deixar.
 # Só posta depois de parear (wa_auth.enc existe) e com o grupo escolhido em whatsapp/config.json.
 on:
   schedule:
@@ -33,7 +33,7 @@ concurrency:
 jobs:
   whatsapp:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Ver se é pra rodar

@@ -232,6 +232,6 @@ def confirmar():
 if __name__ == "__main__":
     if sys.argv[1] == "preparar":
         preparar(int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].strip() else
-                 (8 if datetime.now(timezone(timedelta(hours=-3))).hour < 16 else 7))   # 15 por dia: 8 às 12h, 7 às 20h
+                 15)   # 30 por dia: 15 às 12h e 15 às 20h
     else:
         confirmar()
