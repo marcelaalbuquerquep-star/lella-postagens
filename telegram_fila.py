@@ -330,17 +330,40 @@ def sem_repeticao(todos: list, hist: dict, canal: str = "") -> list:
     nomes = hist.get("nomes", {})
     ja_preco = {k for k, v in nomes.items() if v >= lim_preco}
     ja_prod = {_nome(k) for k, v in nomes.items() if v >= lim_prod}
+    ja_pal = [palavras(n) for n in ja_prod]          # pra pegar o MESMO produto com outro nome/anúncio
     alguma_vez = _ja_postados(30)
-    vistos, out = set(), []
+    vistos, vistos_pal, out = set(), [], []
     for par in todos:
         it = par[1]; k = nome_chave(it); n = _nome(k)
         pos = it.get("postado") or {}
         marca_painel = str(pos.get(canal) or "") if canal else ""
         if k in ja_preco or n in ja_prod or n in vistos or (marca_painel and marca_painel >= lim_prod):
             continue
+        p = palavras(n)
+        if any(parecido(p, q) for q in ja_pal) or any(parecido(p, q) for q in vistos_pal):
+            continue
         it["_novo"] = n not in alguma_vez and not any(pos.values() if isinstance(pos, dict) else [])
-        vistos.add(n); out.append(par)
+        vistos.add(n); vistos_pal.append(p); out.append(par)
     return out
+
+
+_COMUNS = {"com", "para", "de", "do", "da", "dos", "das", "em", "kit", "combo", "feminino", "feminina", "masculino",
+           "masculina", "unissex", "original", "promocao", "novo", "nova", "cor", "tamanho", "unidades", "the", "and"}
+
+
+def palavras(nome: str) -> frozenset:
+    """Palavras que identificam o produto (sem acento, sem números e sem palavras comuns)."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(nome).lower()).encode("ascii", "ignore").decode()
+    return frozenset(w for w in re.findall(r"[a-z0-9]+", t) if len(w) >= 3 and not any(c.isdigit() for c in w) and w not in _COMUNS)
+
+
+def parecido(a: frozenset, b: frozenset) -> bool:
+    """O mesmo produto com nome um pouco diferente (ex.: outro anúncio do mesmo lip oil)."""
+    if not a or not b:
+        return False
+    comum = len(a & b)
+    return comum >= 4 or (comum >= 3 and comum >= 0.75 * min(len(a), len(b)))
 
 
 def variar_frase(texto: str, hist: dict) -> str:
@@ -485,6 +508,15 @@ def fora_do_nicho(item: dict) -> bool:
     nome = f" {(m.group(1) if m else item.get('legenda', '')).lower()} "
     return any(re.search(r"(?<!\w)" + re.escape(t.strip()) + (r"(?!\w)" if t.endswith(" ") else ""), nome) for t in FORA_DO_NICHO)
 
+def marca_de(item: dict) -> str:
+    """Marca do produto (ou a 1ª palavra do nome): no mesmo post, uma de cada marca."""
+    m = str(item.get("marca") or "").strip().lower()
+    if m:
+        return m
+    n = _nome(nome_chave(item)).split()
+    return n[0] if n else ""
+
+
 def escolher(todos: list, quantas: int, ultimos: list) -> list:
     """Sorteia da fila toda, um de cada tipo, evitando os tipos do último post."""
     fora = [p for p in todos if fora_do_nicho(p[1])]
@@ -494,20 +526,22 @@ def escolher(todos: list, quantas: int, ultimos: list) -> list:
     novos = [p for p in todos if p[1].get("_novo")]; velhos = [p for p in todos if not p[1].get("_novo")]
     random.shuffle(novos); random.shuffle(velhos)
     sorteio = novos + velhos          # o que nunca foi postado vai primeiro
-    escolhidos, usados = [], set()
+    escolhidos, usados, marcas = [], set(), set()
     for evitar in (set(ultimos), set()):          # 1ª volta evita os tipos da última leva
         for par in sorteio:
             if len(escolhidos) >= quantas:
                 return escolhidos
-            t = tipo(par[1])
-            if par in escolhidos or t in usados or t in evitar:
+            t = tipo(par[1]); m = marca_de(par[1])
+            if par in escolhidos or t in usados or t in evitar or (m and m in marcas):
                 continue
-            escolhidos.append(par); usados.add(t)
-    for par in sorteio:                             # faltou tipo diferente: completa no sorteio
-        if len(escolhidos) >= quantas:
-            break
-        if par not in escolhidos:
-            escolhidos.append(par)
+            escolhidos.append(par); usados.add(t); marcas.add(m)
+    for repetir_marca in (False, True):              # faltou tipo diferente: completa no sorteio (marca diferente primeiro)
+        for par in sorteio:
+            if len(escolhidos) >= quantas:
+                break
+            m = marca_de(par[1])
+            if par not in escolhidos and (repetir_marca or not m or m not in marcas):
+                escolhidos.append(par); marcas.add(m)
     return escolhidos
 
 

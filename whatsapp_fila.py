@@ -19,6 +19,7 @@ PASTA = RAIZ / "fila_whatsapp"
 LOTE = RAIZ / "lote"
 TIPOS = RAIZ / ".whatsapp_tipos.json"
 HIST = RAIZ / ".whatsapp_historico.json"
+PAINEL = RAIZ / ".whatsapp_painel.json"     # {id: quando} do que o robô postou, pra rodada marcar no painel
 
 
 def com_pix(texto: str, pid: str) -> str:
@@ -157,7 +158,14 @@ def fixados(hist, ja):
 
 
 def so_categorias():
-    """whatsapp/config.json "so_categorias": {"ate": "AAAA-MM-DD", "lista": [...]} -> só essas categorias até esse dia (Brasília)."""
+    """Categorias marcadas no painel (aba Próximos posts); senão whatsapp/config.json "so_categorias":
+    {"ate": "AAAA-MM-DD", "lista": [...]} -> só essas categorias até esse dia (Brasília). [] = todas."""
+    try:
+        cats = json.loads(PLANO.read_text()).get("categorias")
+        if isinstance(cats, list):
+            return [c for c in cats if isinstance(c, str)]
+    except Exception:
+        pass
     try:
         c = json.loads((RAIZ / "whatsapp" / "config.json").read_text()).get("so_categorias") or {}
     except Exception:
@@ -179,6 +187,8 @@ def preparar(quantas: int):
         conteudo, todos = ler()
         todos, _ = aplicar_atual(todos)     # texto e preço de agora
         todos = sem_repeticao(todos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
+    else:
+        todos = sem_repeticao(validos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
     if len(todos) < quantas:   # fila curta: aprovados antigos voltam (5 dias sem postar no WhatsApp, preço conferido na hora)
         todos = list(todos) + reciclar(hist, {it.get("id") for _, it in todos})
     todos = list(todos) + fixados(hist, {it.get("id") for _, it in todos})
@@ -240,6 +250,15 @@ def confirmar():
             hist.setdefault("frases", []).append(x["texto"].split("\n")[0].replace("*", "").strip())
     hist["frases"] = hist.get("frases", [])[-12:]
     HIST.write_text(json.dumps(hist, ensure_ascii=False))
+    # pro painel saber o que o robô já postou (a rodada leva pro painel): últimas 40 horas
+    agora = datetime.now(timezone.utc)
+    try:
+        ids = json.loads(PAINEL.read_text())
+    except Exception:
+        ids = {}
+    ids.update({i: agora.isoformat(timespec="seconds") for i in ok})
+    lim = (agora - timedelta(hours=40)).isoformat()
+    PAINEL.write_text(json.dumps({k: v for k, v in ids.items() if v >= lim}, ensure_ascii=False, indent=0, sort_keys=True))
     print(f"Postados no WhatsApp: {len(ok)}")
 
 

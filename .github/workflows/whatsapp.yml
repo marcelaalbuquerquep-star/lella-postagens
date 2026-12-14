@@ -104,6 +104,6 @@ jobs:
         if: always() && steps.ver.outputs.pular != '1'
         run: |
           git push -q origin --delete wa-codigo 2>/dev/null || true
-          for f in wa_auth.enc fila_whatsapp .whatsapp_tipos.json .whatsapp_historico.json .whatsapp_ultimo; do if [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git add -A "$f"; fi; done
+          for f in wa_auth.enc fila_whatsapp .whatsapp_tipos.json .whatsapp_historico.json .whatsapp_ultimo .whatsapp_painel.json; do if [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git add -A "$f"; fi; done
           git commit -qm "WhatsApp: sessão e fila [skip ci]" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && exit 0; sleep $((i * 3)); done
