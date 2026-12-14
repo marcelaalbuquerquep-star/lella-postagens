@@ -164,8 +164,8 @@ def so_categorias():
         plano = json.loads(PLANO.read_text())
         h = datetime.now(timezone(timedelta(hours=-3))).hour
         por_h = plano.get("categorias_horario") or {}
-        slot = max([int(k) for k in por_h if str(k).isdigit() and int(k) <= h + 1] or [-1])   # post deste horário (o GitHub atrasa)
-        cats = por_h.get(str(slot)) if slot >= 0 else plano.get("categorias")
+        slot = max([x for x in (12, 17, 20) if x <= h + 1] or [20])   # post deste horário (o GitHub atrasa)
+        cats = por_h.get(str(slot)) if str(slot) in por_h else plano.get("categorias")
         if isinstance(cats, list):
             return [c for c in cats if isinstance(c, str)]
     except Exception:
