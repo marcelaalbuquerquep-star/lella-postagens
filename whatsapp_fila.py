@@ -198,7 +198,7 @@ def preparar(quantas: int):
     todos = list(todos) + fixados(hist, {it.get("id") for _, it in todos})
     so = so_categorias()
     if so:
-        todos = [par for par in todos if tipo(par[1]) in so]
+        todos = [par for par in todos if tipo(par[1]) in so or ("kit" in so and eh_kit(par[1]))]
         print(f"Só estas categorias até o fim do dia: {', '.join(so)} · disponíveis: {len(todos)}")
     try:
         ultimos = json.loads(TIPOS.read_text())
