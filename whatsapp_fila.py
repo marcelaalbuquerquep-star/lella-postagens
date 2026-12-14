@@ -156,6 +156,16 @@ def fixados(hist, ja):
     return pares
 
 
+def so_categorias():
+    """whatsapp/config.json "so_categorias": {"ate": "AAAA-MM-DD", "lista": [...]} -> só essas categorias até esse dia (Brasília)."""
+    try:
+        c = json.loads((RAIZ / "whatsapp" / "config.json").read_text()).get("so_categorias") or {}
+    except Exception:
+        return []
+    hoje = datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
+    return list(c.get("lista") or []) if c.get("ate") and hoje <= c["ate"] else []
+
+
 def preparar(quantas: int):
     shutil.rmtree(LOTE, ignore_errors=True); LOTE.mkdir()
     conteudo, todos = ler()
@@ -172,6 +182,10 @@ def preparar(quantas: int):
     if len(todos) < quantas:   # fila curta: aprovados antigos voltam (5 dias sem postar no WhatsApp, preço conferido na hora)
         todos = list(todos) + reciclar(hist, {it.get("id") for _, it in todos})
     todos = list(todos) + fixados(hist, {it.get("id") for _, it in todos})
+    so = so_categorias()
+    if so:
+        todos = [par for par in todos if tipo(par[1]) in so]
+        print(f"Só estas categorias até o fim do dia: {', '.join(so)} · disponíveis: {len(todos)}")
     try:
         ultimos = json.loads(TIPOS.read_text())
     except Exception:
@@ -232,6 +246,6 @@ def confirmar():
 if __name__ == "__main__":
     if sys.argv[1] == "preparar":
         preparar(int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].strip() else
-                 15)   # 30 por dia: 15 às 12h e 15 às 20h
+                 10)   # 60 por dia: 10 às 9h, 11h, 13h, 15h, 18h e 21h
     else:
         confirmar()

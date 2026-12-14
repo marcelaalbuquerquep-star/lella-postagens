@@ -2,5 +2,13 @@
   "grupo": "Rascunho Lella Beauty",
   "por_vez": 5,
   "telegram_canal": "@lellabeauty",
-  "grupo_lella_pausado": "@lellabeauty.achadinhos - PROMO 🛍️🎀"
+  "grupo_lella_pausado": "@lellabeauty.achadinhos - PROMO 🛍️🎀",
+  "so_categorias": {
+    "ate": "2026-12-14",
+    "lista": [
+      "pele",
+      "perfume",
+      "maquiagem"
+    ]
+  }
 }
