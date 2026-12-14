@@ -325,7 +325,27 @@ def confirmar():
     ids.update({i: agora.isoformat(timespec="seconds") for i in ok})
     lim = (agora - timedelta(hours=40)).isoformat()
     PAINEL.write_text(json.dumps({k: v for k, v in ids.items() if v >= lim}, ensure_ascii=False, indent=0, sort_keys=True))
+    gravar_postados(hist)
     print(f"Postados no WhatsApp: {len(ok)}")
+
+
+def gravar_postados(hist=None):
+    """whatsapp_postados.js: o que saiu no WhatsApp nos últimos 7 dias (nome do produto -> quando), pro painel
+    não oferecer na aba Próximos posts o que já saiu (regra dos 5 dias). Sem dado pessoal: só nome de produto e data."""
+    hist = hist or historico(HIST)
+    lim = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    nomes = {}
+    for k, v in (hist.get("nomes") or {}).items():
+        if v >= lim:
+            n = nome_chave_base(k)
+            nomes[n] = max(v, nomes.get(n, ""))
+    try:
+        ids = json.loads(PAINEL.read_text())
+    except Exception:
+        ids = {}
+    dados = {"em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "nomes": nomes, "ids": ids}
+    (RAIZ / "whatsapp_postados.js").write_text("window.LELLA_WA_POSTADOS=" + json.dumps(dados, ensure_ascii=False, sort_keys=True)
+                                               .replace("<", "\\u003c") + ";\n")
 
 
 if __name__ == "__main__":
