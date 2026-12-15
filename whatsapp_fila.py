@@ -34,6 +34,60 @@ def com_pix(texto: str, pid: str) -> str:
     return texto
 
 
+CUPONS = RAIZ / "fila_telegram" / "_cupons.json"   # cupons confirmados na aba Cupons do painel
+
+
+def _sem_acento(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t or "")) if unicodedata.category(c) != "Mn").upper()
+
+
+def com_cupons_painel(texto: str, item: dict) -> str:
+    """Igual ao painel: "🏷️ Use o cupom: *CODIGO*" (cupom da loja toda ou da marca do produto)
+    e "🏷️ *RESGATE OS CUPONS:* link" quando ela cadastrou o link de resgatar cupons da loja."""
+    try:
+        lista = json.loads(CUPONS.read_text()) if CUPONS.exists() else []
+    except Exception:
+        return texto
+    hoje = datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
+    loja = item.get("loja") or str(item.get("id", "")).split("-")[0]
+    ativos = [c for c in lista if c.get("loja") == loja and c.get("codigo") and (not c.get("validade") or str(c["validade"])[:10] >= hoje)]
+    if not ativos:
+        return texto
+    m = re.search(r"Por \*?R\$ ?([\d.]+,\d{2})", texto)
+    preco = float(m.group(1).replace(".", "").replace(",", ".")) if m else None
+    nome = _sem_acento(re.sub(r"[*_~]", "", next((l for l in texto.split("\n") if l.startswith("🛍")), "")) + " " + str(item.get("marca") or ""))
+    antes, depois = [], []
+    if not re.search(r"Use o cupom", texto, re.I):
+        def vale(c):
+            cod = str(c["codigo"]).upper()
+            if cod in ("AUTO", "RESGATAR") or (c.get("minimo") and preco and preco < float(c["minimo"])):
+                return False
+            if c.get("todos"):
+                return True
+            # cupom de marca: o nome da marca está no código (ex.: 20AVENE, MELIMAYBELLINE)
+            letras = re.sub(r"[^A-Z]", "", _sem_acento(cod))
+            return any(len(p) >= 4 and p in letras for p in re.findall(r"[A-Z]{4,}", nome))
+        cabe = sorted([c for c in ativos if vale(c)], key=lambda c: -(float(re.sub(r"\D+", "", str(c.get("desconto") or "")) or 0)))
+        if cabe:
+            c = cabe[0]
+            antes.append(f"🏷️ Use o cupom: *{c['codigo']}*" + (f" ({c['desconto']})" if c.get("desconto") else ""))
+    resg = next((c for c in ativos if str(c["codigo"]).upper() == "RESGATAR" and str(c.get("link", "")).startswith("https://")), None)
+    if resg and resg["link"] not in texto:
+        depois.append(f"🏷️ *RESGATE OS CUPONS:* {resg['link']}")
+    if not antes and not depois:
+        return texto
+    linhas = texto.split("\n")
+    i = next((k for k, l in enumerate(linhas) if l.startswith("🛒")), None)
+    if i is None:
+        return texto + "\n\n" + "\n".join(antes + depois)
+    if depois:
+        linhas[i + 1:i + 1] = depois
+    if antes:
+        linhas[i:i] = antes + [""]
+    return "\n".join(linhas)
+
+
 def para_whatsapp(legenda: str) -> str:
     """Legenda do Telegram (HTML) -> texto do WhatsApp (*negrito* e ~riscado~)."""
     t = str(legenda or "").replace("https://tinyurl.com/lellabeauty", "https://lellabeauty.github.io")
@@ -292,7 +346,7 @@ def preparar(quantas: int):
             print(f"  (sem foto, não vai: {item.get('id')})")
             sem_foto.add(item.get("id")); continue
         nome = f"{i}.jpg"; (LOTE / nome).write_bytes(foto)
-        lote.append({"id": item["id"], "tipo": tipo(item), "texto": com_pix(variar_frase(para_whatsapp(item.get("legenda")), hist), item["id"]),
+        lote.append({"id": item["id"], "tipo": tipo(item), "texto": com_cupons_painel(com_pix(variar_frase(para_whatsapp(item.get("legenda")), hist), item["id"]), item),
                      "foto": nome, "chave": nome_chave(item)})
     (LOTE / "lote.json").write_text(json.dumps(lote, ensure_ascii=False))
     if sem_foto:

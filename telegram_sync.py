@@ -74,6 +74,21 @@ def guardar_plano(ofertas: list) -> bool:
     return False
 
 
+CUPONS = FILA / "_cupons.json"
+
+
+def guardar_cupons(ofertas: list) -> bool:
+    """Cupons que ela conferiu no painel (código, loja, link de resgatar): o robô do WhatsApp põe no post."""
+    for o in ofertas:
+        if o.get("tipo_doc") == "cupons" and isinstance(o.get("cupons"), list):
+            novo = json.dumps(o["cupons"], ensure_ascii=False, sort_keys=True)
+            FILA.mkdir(exist_ok=True)
+            if not CUPONS.exists() or CUPONS.read_text() != novo:
+                CUPONS.write_text(novo)
+                return True
+    return False
+
+
 ATUAL = FILA / "_atual.json"
 
 
@@ -196,7 +211,9 @@ def main():
         print("Preços e textos atuais dos aprovados atualizados.")
     if guardar_plano(ofertas):
         print("Plano do WhatsApp atualizado.")
-    print(f"Entraram na fila: {enfileirar([o for o in ofertas if o.get('tipo_doc') != 'plano'])}")
+    if guardar_cupons(ofertas):
+        print("Cupons do painel atualizados.")
+    print(f"Entraram na fila: {enfileirar([o for o in ofertas if not o.get('tipo_doc')])}")
 
 
 if __name__ == "__main__":
