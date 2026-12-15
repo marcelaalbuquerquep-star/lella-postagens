@@ -1,0 +1,21 @@
+name: teste campos shopee (temporário)
+on: workflow_dispatch
+jobs:
+  campos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: |
+          python3 - <<'PY'
+          from lojas import shopee
+          for t in ("ProductOfferV2", "ProductOfferV2Connection", "Query"):
+              try:
+                  d = shopee._chamar({"query": '{ __type(name: "%s") { fields { name type { name kind ofType { name } } } } }' % t})
+                  f = (d.get("__type") or {}).get("fields") or []
+                  print(t, "->", ", ".join(x["name"] for x in f))
+              except Exception as e:
+                  print(t, "erro:", str(e)[:200])
+          PY
