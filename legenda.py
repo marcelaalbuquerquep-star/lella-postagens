@@ -24,11 +24,27 @@ CHAMADAS = {
                "🧖‍♀️ Tratamento capilar em promoção!"],
     "unhas": ["💅 Unhas lindas gastando pouco!", "💅 Esmalte com desconto!", "✨ Achadinho pras unhas!"],
     "biju": ["✨ Acessório lindo gastando pouco!", "✨ Achadinho de acessórios!", "💎 Brilho com preço de achadinho!"],
+    "cozinha": ["🍳 Achadinho pra cozinha!", "🍽️ Cozinha linda gastando pouco!"],
+    "casa": ["🛏️ Achadinho pra casa!", "🛁 Cama, mesa e banho com preço bom!"],
     "geral": ["🔥 Achadinho de beleza!", "🛍️ Oferta boa demais pra deixar passar!",
               "💖 Achadinho do dia!"],
 }
 
-CATEGORIAS = {   # a ordem importa: unhas primeiro ("base para unhas"); cabelo e make antes de skincare ("sérum capilar", "óleo labial")
+# casa: vêm ANTES das de beleza, com termos bem específicos ("toalha de banho" não é "corpo", "garrafa térmica" não é cabelo)
+COZINHA = ["panela", "frigideira", "air fryer", "airfryer", "fritadeira", "cafeteira", "liquidificador", "batedeira", "processador de alimentos",
+           "sanduicheira", "chaleira", "jogo de facas", "faqueiro", "tábua de corte", "tabua de corte", "assadeira", "forma de bolo",
+           "fôrma", "utensílios de cozinha", "utensilios de cozinha", "utensílio de cozinha", "kit cozinha", "escorredor",
+           "pote hermético", "potes herméticos", "pote hermetico", "potes hermeticos", "garrafa térmica", "garrafa termica",
+           "copo térmico", "copo termico", "jarra", "pano de prato", "porta tempero", "talheres", "jogo de pratos", "aparelho de jantar",
+           "jogo de copos", "jogo de xícaras", "jogo de xicaras", "xícara", "organizador de geladeira", "tramontina", "brinox", "rochedo"]
+CASA = ["jogo de cama", "lençol", "lencol", "lençóis", "lencois", "edredom", "edredon", "cobre leito", "cobre-leito", "colcha", "fronha",
+        "travesseiro", "protetor de colchão", "protetor de colchao", "cobertor", "manta de sofá", "manta para sofá", "manta casal",
+        "manta queen", "jogo de toalha", "toalha de banho", "toalhas de banho", "toalha de rosto", "toalha banhão", "toalha banhao",
+        "kit toalha", "roupão", "roupao", "tapete de banheiro", "tapete para banheiro", "jogo de banheiro", "toalha de mesa",
+        "jogo americano", "trilho de mesa", "guardanapo", "cortina blackout", "buddemeyer", "santista", "altenburg", "karsten"]
+
+CATEGORIAS = {   # a ordem importa: casa primeiro; unhas antes ("base para unhas"); cabelo e make antes de skincare ("sérum capilar", "óleo labial")
+    "cozinha": COZINHA, "casa": CASA,
     "unhas": ["esmalte", "unha", "cutícula", "cuticula", "acetona", "removedor de esmalte", "top coat", "alicate de cut",
               "lixa de unha", "cabine led", "cabine uv", "risqué", "risque ", "colorama", "impala "],
     "biju": [" colar ", " colares", " colar,", "choker", "gargantilha", "pulseira", "bracelete", " anel ", " anéis", " aneis", "brinco",
@@ -75,12 +91,14 @@ NEUTRAS = {
     "corpo": ["💖 Achadinho pro corpo!", "🛁 Momento autocuidado"],
     "unhas": ["💅 Achadinho pras unhas!", "💅 Unhas de salão em casa"],
     "biju": ["💍 Achadinho de acessórios!", "✨ Pra completar o look"],
+    "cozinha": ["🍳 Achadinho pra cozinha", "🍽️ Pra deixar a cozinha mais prática"],
+    "casa": ["🛏️ Achadinho pra casa", "🛁 Cama, mesa e banho com preço bom"],
     "geral": ["💖 Achadinho que vale a pena", "🔥 Achadinho de beleza!"],
     "natal": ["🎄 Deixe sua casa no clima do Natal ✨", "🎅 Decoração de Natal com preço de achadinho", "🎄✨ ACHADINHO DE NATAL ✨🎄"],
 }
 COM_DESCONTO = {
     "perfume": "💐 Esse perfume tá com desconto!", "skin": "🧴 Skincare em promoção!", "make": "💄 Make com desconto!",
-    "cabelo": "🧖‍♀️ Tratamento capilar em promoção!", "corpo": "🛁 Autocuidado com desconto!", "unhas": "💅 Esmalte com desconto!", "biju": "💍 Acessório com desconto!", "geral": "🛍️ Achadinho com desconto!",
+    "cabelo": "🧖‍♀️ Tratamento capilar em promoção!", "corpo": "🛁 Autocuidado com desconto!", "unhas": "💅 Esmalte com desconto!", "biju": "💍 Acessório com desconto!", "cozinha": "🍳 Cozinha com desconto!", "casa": "🛏️ Cama, mesa e banho com desconto!", "geral": "🛍️ Achadinho com desconto!",
 }
 
 
@@ -100,7 +118,7 @@ def eh_kit_presente(nome: str) -> bool:
         return False
     if any(t in n for t in NAO_BELEZA):
         return False
-    return categoria(nome) not in ("geral", "natal") or any(m in n for m in ("boticário", "boticario", "natura", "eudora", "jequiti",
+    return categoria(nome) not in ("geral", "natal", "cozinha", "casa") or any(m in n for m in ("boticário", "boticario", "natura", "eudora", "jequiti",
                                                               "avon", "nivea", "granado", "l'occitane", "o.u.i"))
 
 

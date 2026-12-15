@@ -55,6 +55,9 @@ LOJAS.update({"dermage": "Dermage", "keune": "Keune", "cadiveu": "Cadiveu", "seb
 # mais skincare
 LOJAS.update({"eau-thermale-avene": "Avène", "cetaphil": "Cetaphil", "mantecorp": "Mantecorp", "nupill": "Nupill", "hidrabene": "Hidrabene",
               "biore": "Bioré", "raavi": "Raavi", "ada-tina": "Ada Tina", "creamy-skincare": "Creamy"})
+# casa: cozinha e cama, mesa e banho
+LOJAS.update({"tramontina": "Tramontina", "oster": "Oster", "brinox": "Brinox", "electrolux": "Electrolux", "mondial": "Mondial",
+              "buddemeyer": "Buddemeyer", "santista": "Santista", "altenburg": "Altenburg", "karsten": "Karsten"})
 # lojas de moda: só entram perfumes
 SO_PERFUME = {"tommy-hilfiger": "Tommy Hilfiger", "lacoste": "Lacoste", "shakira": "Shakira"}
 LOJAS.update(SO_PERFUME)
@@ -124,6 +127,14 @@ def frete_gratis(bloco: str) -> bool:
     return not any(x in perto for x in ("primeira compra", "acima de", "a partir de"))
 
 
+def _cat(nome: str) -> str:
+    try:
+        from legenda import categoria
+        return categoria(html.unescape(nome))
+    except Exception:
+        return "geral"
+
+
 def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produto]:
     pagina = _abrir(f"https://www.mercadolivre.com.br/loja/{slug}")
     produtos, vistos = [], set()
@@ -133,7 +144,7 @@ def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produt
         agora = re.search(r'aria-label="Agora: ([^"]+)"', bloco)
         if not t or not agora:
             continue
-        if so_aparelho and not E_APARELHO.search(t.group(2)):
+        if so_aparelho and not E_APARELHO.search(t.group(2)) and _cat(t.group(2)) not in ("cozinha", "casa"):
             continue
         if slug in SO_PERFUME and not E_PERFUME.search(t.group(2)):
             continue

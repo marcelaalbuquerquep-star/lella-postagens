@@ -213,7 +213,10 @@ def espelhar_whatsapp():
     if novos:
         print(f"Copiadas pra fila do WhatsApp: {len(novos)}")
     ESPELHO.write_text(json.dumps(sorted(vistos)[-2000:]))
+from legenda import COZINHA as _CAT_COZINHA, CASA as _CAT_CASA   # cozinha e cama/mesa/banho primeiro
 GRUPOS = {
+    "cozinha": tuple(_CAT_COZINHA),
+    "casa": tuple(_CAT_CASA),
     "joia": ("brinco", "colar", "anel ", "anéis", "pulseira", "tornozeleira", "piercing", "bijuteria", "argola", "pingente", "925", "folheado", "semijoia"),
     "cabelo": ("shampoo", "xampu", "condicionador", "capilar", "cabelo", "chapinha", "secador", "babyliss", "escova", "leave-in", "finalizador"),
     "maquiagem": ("batom", "base ", "corretivo", "rímel", "rimel", "máscara de cílios", "mascara de cilios", "sombra", "blush", "gloss", "delineador", "iluminador", "paleta", "pó ", "primer", "lip", "contorno", "maquiagem", "pincel", "esponja"),
@@ -246,6 +249,8 @@ FRASES_CALMAS = {
     "unhas": ["Pra unhas bonitas em casa 💅", "Um achadinho pras unhas", "Unhas caprichadas sem sair de casa"],
     "biju": ["Um detalhe que completa o look ✨", "Delicado e fácil de combinar", "Pra dar um toque especial no visual 💍"],
     "natal": ["🎄 Uma ideia de presente pra esse Natal", "Pra deixar o Natal mais bonito ✨", "Presente bonito e prático 🎁"],
+    "cozinha": ["Um achadinho pra cozinha 🍳", "Pra deixar a cozinha mais prática", "Cozinha bonita com preço justo 🍽️"],
+    "casa": ["Um achadinho pra casa 🛏️", "Pra deixar a casa mais aconchegante", "Cama, mesa e banho com preço bom ✨"],
     "geral": ["Achei esse e lembrei de vocês 💕", "Um achadinho que vale olhar", "Separei esse pra vocês ✨", "Uma dica de hoje 💖"],
 }
 FRASES_LIVRES = FRASES_CALMAS["geral"]
