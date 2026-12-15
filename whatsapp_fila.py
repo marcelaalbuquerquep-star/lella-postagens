@@ -19,6 +19,8 @@ PASTA = RAIZ / "fila_whatsapp"
 LOTE = RAIZ / "lote"
 TIPOS = RAIZ / ".whatsapp_tipos.json"
 HIST = RAIZ / ".whatsapp_historico.json"
+HORAS = (7, 12, 17, 20)        # horários dos posts (Brasília)
+QUANTOS = {7: 10}               # quantos produtos por post (o que não está aqui = 20)
 PAINEL = RAIZ / ".whatsapp_painel.json"     # {id: quando} do que o robô postou, pra rodada marcar no painel
 
 
@@ -218,7 +220,7 @@ def so_categorias():
         plano = json.loads(PLANO.read_text())
         h = datetime.now(timezone(timedelta(hours=-3))).hour
         por_h = plano.get("categorias_horario") or {}
-        slot = max([x for x in (12, 17, 20) if x <= h + 1] or [20])   # post deste horário (o GitHub atrasa)
+        slot = max([x for x in HORAS if x <= h + 1] or [20])   # post deste horário (o GitHub atrasa)
         cats = por_h.get(str(slot)) if str(slot) in por_h else plano.get("categorias")
         if isinstance(cats, list):
             return [c for c in cats if isinstance(c, str)]
@@ -233,9 +235,9 @@ def so_categorias():
 
 
 def slot_agora() -> int:
-    """Qual post é este: 12, 17 ou 20 (o GitHub às vezes atrasa ou adianta um pouco)."""
+    """Qual post é este: 7, 12, 17 ou 20 (o GitHub às vezes atrasa ou adianta um pouco)."""
     h = datetime.now(timezone(timedelta(hours=-3))).hour
-    return max([x for x in (12, 17, 20) if x <= h + 1] or [20])
+    return max([x for x in HORAS if x <= h + 1] or [20])
 
 
 def do_painel(hist) -> tuple[list, set]:
@@ -314,7 +316,8 @@ def preparar(quantas: int):
     todos = [par for par in todos if par[1].get("id") not in reservados and par[1].get("id") not in ids_painel]
     so = so_categorias()
     if so:
-        todos = [par for par in todos if tipo(par[1]) in so or ("kit" in so and eh_kit(par[1]))]
+        todos = [par for par in todos if tipo(par[1]) in so or ("kit" in so and eh_kit(par[1]))
+                 or ("brinde" in so and "brinde" in str(par[1].get("nome") or par[1].get("legenda") or "").lower())]
         print(f"Só estas categorias até o fim do dia: {', '.join(so)} · disponíveis: {len(todos)}")
     try:
         ultimos = json.loads(TIPOS.read_text())
@@ -405,6 +408,6 @@ def gravar_postados(hist=None):
 if __name__ == "__main__":
     if sys.argv[1] == "preparar":
         preparar(int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].strip() else
-                 20)   # 60 por dia: 20 às 12h, 17h e 20h
+                 QUANTOS.get(slot_agora(), 20))   # 70 por dia: 10 às 7h e 20 às 12h, 17h e 20h
     else:
         confirmar()

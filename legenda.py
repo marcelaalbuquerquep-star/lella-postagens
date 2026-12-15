@@ -104,6 +104,16 @@ def eh_kit_presente(nome: str) -> bool:
                                                               "avon", "nivea", "granado", "l'occitane", "o.u.i"))
 
 
+def tem_brinde(nome: str) -> bool:
+    """Produto de beleza que vem com brinde (a loja escreve "+ brinde", "ganhe brinde" no nome)."""
+    n = (nome or "").lower()
+    if "brinde" not in n:
+        return False
+    if any(t in n for t in NAO_BELEZA):
+        return False
+    return categoria(nome) not in ("geral", "natal")
+
+
 def epoca_natal() -> bool:
     from datetime import date
     h = date.today()
@@ -251,6 +261,8 @@ def montar(p, cfg, menor_preco_30d: float | None = None, preco_ref: float | None
     l.append(f"💸 Por *{_brl(p.preco)}*" + (f"  ({off_ver}% OFF)" if off_ver else "") + ("  🚚 Frete grátis" if ex.get("frete_gratis") else ""))
     if menor:
         l.append("📉 Menor preço dos últimos 30 dias")
+    if tem_brinde(p.nome):
+        l.append("🎁 *Vem com brinde!*")
     if ex.get("cupom_produto"):
         l.append(f"🎟️ Cupom de *{ex['cupom_produto']}* na página do produto")
     l += ["", f"🛒 {p.link_afiliado}", "",
@@ -271,6 +283,8 @@ def montar(p, cfg, menor_preco_30d: float | None = None, preco_ref: float | None
     t.append(f"💸 Por <b>{_brl(p.preco)}</b>" + (f"  ({off_ver}% OFF)" if off_ver else "") + ("  🚚 Frete grátis" if ex.get("frete_gratis") else ""))
     if menor:
         t.append("📉 Menor preço dos últimos 30 dias")
+    if tem_brinde(p.nome):
+        t.append("🎁 <b>Vem com brinde!</b>")
     if ex.get("cupom_produto"):
         t.append(f"🎟️ Cupom de <b>{e(ex['cupom_produto'])}</b> na página do produto")
     t += ["", f'🛒 <a href="{e(p.link_afiliado)}">COMPRAR</a>', "",

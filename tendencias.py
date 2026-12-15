@@ -48,6 +48,8 @@ ESTILOS = {
     "💍 Bijuterias e semijoias": (["brinco feminino", "kit brincos", "colar feminino", "choker", "pulseira feminina", "anel feminino",
                                    "semijoias folheadas", "brinco argola", "colar com pingente", "pulseira berloque"], 3),
     "🛁 Corpo e banho": (["nivea hidratante", "granado", "phebo", "hidratante corporal"], 2),
+    "🎁 Com brinde": (["perfume com brinde", "kit com brinde", "maquiagem com brinde", "skincare com brinde",
+                       "shampoo com brinde", "hidratante com brinde", "protetor solar brinde", "ganhe brinde"], 4),
     "🎄 Kits de Natal": (["kit presente boticário", "kit natura presente", "kit eudora presente", "kit nivea presente",
                           "kit granado presente", "kit siàge", "kit cerave", "kit principia", "kit creamy", "kit lola cosmetics",
                           "kit truss", "kit wella presente", "kit ruby rose", "kit mari maria"], 4),

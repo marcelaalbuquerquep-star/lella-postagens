@@ -1,6 +1,6 @@
 name: Postar no Grupo VIP (WhatsApp)
 
-# Posta 60 aprovados por dia no Rascunho: 20 às 12h, 17h e 20h (Brasília), assim que o GitHub deixar.
+# Posta 70 aprovados por dia no Rascunho: 10 às 7h e 20 às 12h, 17h e 20h (Brasília), assim que o GitHub deixar.
 # Só posta depois de parear (wa_auth.enc existe) e com o grupo escolhido em whatsapp/config.json.
 on:
   schedule:
@@ -50,11 +50,11 @@ jobs:
             # rodada automática (schedule) ou disparo de "garantia" (sem ser o ⚡ extra): segue os horários, 20 por post
             if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.extra || '0' }}" != "1" ]; then
               echo "horario=1" >> "$GITHUB_OUTPUT"
-              # horários do post (Brasília): 12h, 17h e 20h — posta se o horário já chegou e ainda não saiu
+              # horários do post (Brasília): 7h, 12h, 17h e 20h — posta se o horário já chegou e ainda não saiu
               devido=$(python3 -c "
           import time,datetime as d
           agora=d.datetime.now(d.timezone(d.timedelta(hours=-3)))
-          hs=[h for h in (12,17,20) if agora.hour>=h]
+          hs=[h for h in (7,12,17,20) if agora.hour>=h]
           if not hs: print(0)
           else:
               t=agora.replace(hour=hs[-1],minute=0,second=0,microsecond=0)
@@ -95,7 +95,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           q="${{ github.event.inputs.quantas || '' }}"
-          if [ "${{ steps.ver.outputs.horario }}" = "1" ]; then q=""; fi   # post de horário: sempre 20
+          if [ "${{ steps.ver.outputs.horario }}" = "1" ]; then q=""; fi   # post de horário: 10 às 7h, 20 nos outros
           python whatsapp_fila.py preparar "$q"
           set +e
           node whatsapp/robo.mjs postar; r=$?
