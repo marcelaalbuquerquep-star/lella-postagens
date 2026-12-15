@@ -122,6 +122,27 @@ def eh_kit_presente(nome: str) -> bool:
                                                               "avon", "nivea", "granado", "l'occitane", "o.u.i"))
 
 
+import re as _re
+_PROMO = [_re.compile(p, _re.I) for p in (
+    r"\b(?:leve|compre)\s*\d+\s*(?:e\s+)?(?:aproveite|ganhe)\s+(?:at[eé]\s+)?\d+\s*%\s*(?:de\s+)?(?:desconto|off)",
+    r"\b(?:leve|compre)\s*\d+\s*(?:e\s+)?(?:pague|ganhe|leve)\s*\d+\b",
+    r"\b\d+\s*(?:ª|a)\s*unidade\s+(?:com\s+|por\s+)?\d+\s*%\s*(?:de\s+)?(?:desconto|off)",
+    r"\bganhe\s+(?:um\s+|uma\s+)?(?:brinde|n[eé]cessaire|necessaire|mini\s+\w+|miniatura|amostra|sacola|bolsa|pincel|esponja|toalha|travesseiro|frete)\w*",
+)]
+
+
+def promo_extra(texto: str) -> str:
+    """Promoção escrita pela loja: "Leve 2 e aproveite 20% de desconto", "Compre 2 ganhe 1", "2ª unidade 50% off",
+    "Ganhe um nécessaire". Vazio quando não tem."""
+    t = _re.sub(r"\s+", " ", texto or "")
+    for p in _PROMO:
+        m = p.search(t)
+        if m:
+            r = m.group(0).strip(" -–+.!")
+            return r[:1].upper() + r[1:]
+    return ""
+
+
 def tem_brinde(nome: str) -> bool:
     """Produto de beleza que vem com brinde (a loja escreve "+ brinde", "ganhe brinde" no nome)."""
     n = (nome or "").lower()
@@ -281,6 +302,9 @@ def montar(p, cfg, menor_preco_30d: float | None = None, preco_ref: float | None
         l.append("📉 Menor preço dos últimos 30 dias")
     if tem_brinde(p.nome):
         l.append("🎁 *Vem com brinde!*")
+    promo = (getattr(p, "extras", None) or {}).get("promo_extra") or ""
+    if promo and not ("brinde" in promo.lower() and tem_brinde(p.nome)):
+        l.append(f"🎉 *{promo}*")
     if ex.get("cupom_produto"):
         l.append(f"🎟️ Cupom de *{ex['cupom_produto']}* na página do produto")
     l += ["", f"🛒 {p.link_afiliado}", "",
@@ -303,6 +327,9 @@ def montar(p, cfg, menor_preco_30d: float | None = None, preco_ref: float | None
         t.append("📉 Menor preço dos últimos 30 dias")
     if tem_brinde(p.nome):
         t.append("🎁 <b>Vem com brinde!</b>")
+    promo = (getattr(p, "extras", None) or {}).get("promo_extra") or ""
+    if promo and not ("brinde" in promo.lower() and tem_brinde(p.nome)):
+        t.append(f"🎉 <b>{html.escape(promo)}</b>")
     if ex.get("cupom_produto"):
         t.append(f"🎟️ Cupom de <b>{e(ex['cupom_produto'])}</b> na página do produto")
     t += ["", f'🛒 <a href="{e(p.link_afiliado)}">COMPRAR</a>', "",

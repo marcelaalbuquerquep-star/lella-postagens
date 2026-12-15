@@ -114,8 +114,8 @@ def buscar_novas(cfg, hist, n: int, ml_produtos=None) -> list[dict]:
                     continue
                 if filtros.motivo_reprovacao(p, cfg_kit, hist):
                     continue
-            elif filtros.motivo_reprovacao(p, cfg, hist):
-                continue
+            elif filtros.motivo_reprovacao(p, cfg_kit if p.extras.get("promo_extra") else cfg, hist):
+                continue   # "Leve 2 e aproveite 20%" / "Compre 2 ganhe 1": a promoção já vale, não exige desconto no preço
             ids.add((p.loja, p.id))
             cands.append(p)
         cands.sort(key=pontos_tendencia, reverse=True)
@@ -161,7 +161,7 @@ def buscar_novas(cfg, hist, n: int, ml_produtos=None) -> list[dict]:
             "nota": p.nota, "vendas": p.vendas, "selo": p.selo, "loja_nome": p.loja_nome, "loja_linha": legenda.linha_loja(p, filtros.marca_do_produto(p, cfg["busca"]["marcas_favoritas"]) or p.extras.get("marca")),
             "link": p.link_afiliado, "categoria": legenda.categoria(p.nome),
             "pontos": round(pontos_tendencia(p), 1), "marca": filtros.marca_do_produto(p, cfg["busca"]["marcas_favoritas"]) or p.extras.get("marca"),
-            "oficial": oficial, "frete_gratis": bool(p.extras.get("frete_gratis")), "cupom_produto": p.extras.get("cupom_produto") or None, "brinde": legenda.tem_brinde(p.nome), "tendencia": estilo, "texto": textos["whatsapp"], "origem": "robo",
+            "oficial": oficial, "frete_gratis": bool(p.extras.get("frete_gratis")), "cupom_produto": p.extras.get("cupom_produto") or None, "brinde": legenda.tem_brinde(p.nome), "promo_extra": p.extras.get("promo_extra") or None, "tendencia": estilo, "texto": textos["whatsapp"], "origem": "robo",
             "criado_em": agora, "atualizado_em": agora, "preco_conferido_em": agora,
             "foto": foto,
         })
@@ -184,7 +184,7 @@ def escolher_ml(cfg, hist, produtos, marcas_usadas, ids) -> list:
         if (p.loja, p.id) in ids:
             continue
         cc = copy.deepcopy(c)
-        if legenda.tem_brinde(p.nome):   # vem com brinde: não exige desconto no preço
+        if legenda.tem_brinde(p.nome) or p.extras.get("promo_extra"):   # brinde / "leve 2...": não exige desconto no preço
             cc["credibilidade"]["desconto_minimo"] = 0
         if natal and legenda.eh_kit_presente(p.nome):   # kit de presente: não exige desconto
             cc["credibilidade"]["desconto_minimo"] = 0

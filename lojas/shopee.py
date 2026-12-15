@@ -63,6 +63,14 @@ def _chamar_uma_vez(payload: dict) -> dict:
     return resp["data"]
 
 
+def _promo(nome: str) -> str:
+    try:
+        from legenda import promo_extra
+        return promo_extra(nome)
+    except Exception:
+        return ""
+
+
 def _converter(n: dict) -> Produto:
     preco = float(n["priceMin"])
     desc = int(n.get("priceDiscountRate") or 0)
@@ -83,6 +91,7 @@ def _converter(n: dict) -> Produto:
         loja_nome=n.get("shopName") or "",
         selo=selo,
         comissao_pct=float(n.get("commissionRate") or 0) * 100,
+        extras={"promo_extra": _promo(n["productName"])},
     )
 
 

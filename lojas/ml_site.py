@@ -135,6 +135,15 @@ def _cat(nome: str) -> str:
         return "geral"
 
 
+def _promo_card(bloco: str) -> str:
+    """Promoção que o card mostra ("Leve 2 e aproveite 20% de desconto", "2ª unidade com 50% OFF")."""
+    try:
+        from legenda import promo_extra
+        return promo_extra(html.unescape(re.sub(r"<[^>]+>", " ", bloco[:6000])))
+    except Exception:
+        return ""
+
+
 def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produto]:
     pagina = _abrir(f"https://www.mercadolivre.com.br/loja/{slug}")
     produtos, vistos = [], set()
@@ -172,7 +181,7 @@ def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produt
             imagem=img.group(1) if img else "",
             link_afiliado=com_afiliado(link, afiliado, pid), loja_nome=f"Loja oficial {marca}", selo="Loja Oficial",
             extras={"marca": marca, "multimarcas": slug in MULTIMARCAS, "avaliacoes": int(aval.group(1).replace(".", "")) if aval else 0,
-                    "destaque": destaque.group(1).strip() if destaque else "", "frete_gratis": frete_gratis(bloco), "cupom_produto": cupom_produto, "cupom_preco": cupom_preco,
+                    "destaque": destaque.group(1).strip() if destaque else "", "frete_gratis": frete_gratis(bloco), "cupom_produto": cupom_produto, "cupom_preco": cupom_preco, "promo_extra": _promo_card(bloco),
                     "link_limpo": link.split("#")[0]},
         ))
     return produtos
