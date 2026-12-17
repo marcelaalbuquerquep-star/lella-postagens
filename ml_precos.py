@@ -101,6 +101,9 @@ def main():
             precos[f"mercadolivre-{p.id}"] = {"preco": p.preco, "preco_original": p.preco_original,
                                              "cupom": p.extras.get("cupom_produto") or "", "cupom_preco": p.extras.get("cupom_preco"),
                                              "conferido_em": agora.isoformat()}
+    for pid in ml_site.SUPER:   # preço do supermercado não é o preço da página do produto: não vale como conferido
+        precos.pop(f"mercadolivre-{pid}", None)
+    print(f"Mercado Livre: {len(ml_site.SUPER)} produtos do Supermercado (FULL Super) ignorados")
     shopee_n = conferir_shopee(precos, agora)
     ml_comp = conferir_ml_compartilhados(precos, agora)
     print(f"Mercado Livre compartilhados (link de afiliada): {ml_comp} preços conferidos")

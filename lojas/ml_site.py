@@ -144,6 +144,11 @@ def _promo_card(bloco: str) -> str:
         return ""
 
 
+# produtos do Supermercado do Mercado Livre ("Enviado por FULL Super"): a vitrine da loja mostra o preço do
+# supermercado, que só vale comprando pelo mercado; na página do produto o preço é outro (bem maior)
+SUPER = set()
+
+
 def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produto]:
     pagina = _abrir(f"https://www.mercadolivre.com.br/loja/{slug}")
     produtos, vistos = [], set()
@@ -166,6 +171,9 @@ def ler_loja(slug: str, marca: str, afiliado: dict | None = None) -> list[Produt
         if pid in vistos:
             continue
         vistos.add(pid)
+        if "full_super" in bloco or "FULL Super" in bloco:
+            SUPER.add(pid)
+            continue
         antes = re.search(r'aria-label="Antes: ([^"]+)"', bloco)
         nota = re.search(r'poly-reviews__rating"[^>]*>([\d.]+)<', bloco)
         aval = re.search(r'poly-reviews__total"[^>]*>\(([\d.]+)\)<', bloco)
