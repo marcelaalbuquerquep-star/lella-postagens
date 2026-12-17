@@ -1,0 +1,28 @@
+name: teste preço ML (temporário)
+on: workflow_dispatch
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import re, html
+          from lojas import ml_site as M
+          def limpo(b): return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", b)))
+          for slug, alvo in (("pantene", "5546103169"), ("karsten", "Cora")):
+              pg = M._abrir(f"https://www.mercadolivre.com.br/loja/{slug}")
+              for bloco in pg.split("poly-card__portada")[1:]:
+                  if alvo in bloco:
+                      print("==", slug, "CARD TEXTO:", limpo(bloco)[:900])
+                      print("   aria:", re.findall(r'aria-label="([^"]{0,120})"', bloco)[:12])
+                      print("   links:", re.findall(r'href="([^"]{0,200})"', bloco)[:3])
+                      break
+          import urllib.request
+          for u in ("https://produto.mercadolivre.com.br/MLB-5546103169",):
+              req = urllib.request.Request(u, headers={"User-Agent": M.UA, "Accept-Language": "pt-BR"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  t = r.read().decode(errors="replace"); print("== produto url final:", r.url[:150])
+              print("   meta price:", re.findall(r'itemprop="price" content="([^"]+)"', t)[:3], re.findall(r'"price":\s*([\d.]+)', t)[:5])
+              print("   aria:", [a for a in re.findall(r'aria-label="([^"]{0,100})"', t) if "reais" in a][:8])
+          PY
