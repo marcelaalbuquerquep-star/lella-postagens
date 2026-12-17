@@ -306,7 +306,7 @@ def montar(p, cfg, menor_preco_30d: float | None = None, preco_ref: float | None
     if promo and not ("brinde" in promo.lower() and tem_brinde(p.nome)):
         l.append(f"🎉 *{promo}*")
     if ex.get("cupom_produto"):
-        l.append(f"🎟️ Cupom de *{ex['cupom_produto']}* na página do produto")
+        l.append(f"🎟️ Cupom: *{ex['cupom_produto']}* (é só ativar na página do produto)")
     l += ["", f"🛒 {p.link_afiliado}", "",
           "⚠️ Promoção pode acabar a qualquer momento",
           f"🛍️ Todas as ofertas do dia: {VITRINE}",
@@ -331,7 +331,7 @@ def montar(p, cfg, menor_preco_30d: float | None = None, preco_ref: float | None
     if promo and not ("brinde" in promo.lower() and tem_brinde(p.nome)):
         t.append(f"🎉 <b>{html.escape(promo)}</b>")
     if ex.get("cupom_produto"):
-        t.append(f"🎟️ Cupom de <b>{e(ex['cupom_produto'])}</b> na página do produto")
+        t.append(f"🎟️ Cupom: <b>{e(ex['cupom_produto'])}</b> (é só ativar na página do produto)")
     t += ["", f'🛒 <a href="{e(p.link_afiliado)}">COMPRAR</a>', "",
           "⚠️ <i>Promoção pode acabar a qualquer momento</i>",
           f'🛍️ <a href="{VITRINE}">Todas as ofertas do dia</a>',

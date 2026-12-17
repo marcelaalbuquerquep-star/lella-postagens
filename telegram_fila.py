@@ -463,7 +463,7 @@ def com_cupom(legenda: str, off: str, preco_cupom, preco: float) -> str:
         v = f"{preco_cupom:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         nova = f"🎟️ <b>Com cupom: R$ {v}</b> (é só ativar o cupom na página do produto)"
     elif off:
-        nova = f"🎟️ Cupom de <b>{off}</b> na página do produto (é só ativar)"
+        nova = f"🎟️ Cupom: <b>{off}</b> (é só ativar na página do produto)"
     if nova:
         for i, l in enumerate(linhas):
             if "R$" in l and "Por" in l:

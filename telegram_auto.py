@@ -61,7 +61,7 @@ def legenda_html(p: dict) -> str:
         t.append(f"De <s>{brl(de)}</s>")
     t.append(f"💸 Por <b>{brl(preco)}</b>" + (f"  ({off}% OFF)" if off else ""))
     if p.get("cupom_produto"):
-        t.append(f"🎟️ Cupom de <b>{e(str(p['cupom_produto']))}</b> na página do produto")
+        t.append(f"🎟️ Cupom: <b>{e(str(p['cupom_produto']))}</b> (é só ativar na página do produto)")
     t += ["", f'🛒 <a href="{e(p["link"])}">COMPRAR</a>', "",
           "⚠️ <i>Promoção pode acabar a qualquer momento</i>",
           f'🛍️ <a href="{SITE}">Todas as ofertas do dia</a>',

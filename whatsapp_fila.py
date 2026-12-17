@@ -45,7 +45,7 @@ def _sem_acento(t: str) -> str:
 
 
 def com_cupons_painel(texto: str, item: dict) -> str:
-    """Igual ao painel: "🏷️ Use o cupom: *CODIGO*" (cupom da loja toda ou da marca do produto)
+    """Igual aos grandes grupos: "🎟️ Cupom: *CODIGO*" (cupom da loja toda ou da marca do produto)
     e "🏷️ *RESGATE OS CUPONS:* link" quando ela cadastrou o link de resgatar cupons da loja."""
     try:
         lista = json.loads(CUPONS.read_text()) if CUPONS.exists() else []
@@ -58,9 +58,9 @@ def com_cupons_painel(texto: str, item: dict) -> str:
         return texto
     m = re.search(r"Por \*?R\$ ?([\d.]+,\d{2})", texto)
     preco = float(m.group(1).replace(".", "").replace(",", ".")) if m else None
-    nome = _sem_acento(re.sub(r"[*_~]", "", next((l for l in texto.split("\n") if l.startswith("🛍")), "")) + " " + str(item.get("marca") or ""))
+    nome = _sem_acento(re.sub(r"[*_~]", "", next((l for l in texto.split("\n") if l.startswith("🛍")), "") + " " + next((l for l in texto.split("\n") if l.startswith("✅")), "")) + " " + str(item.get("marca") or ""))
     antes, depois = [], []
-    if not re.search(r"Use o cupom", texto, re.I):
+    if not any(("Cupom: *" in l and "página" not in l) or "Use o cupom" in l for l in texto.split("\n")):
         def vale(c):
             cod = str(c["codigo"]).upper()
             if cod in ("AUTO", "RESGATAR") or (c.get("minimo") and preco and preco < float(c["minimo"])):
@@ -72,21 +72,29 @@ def com_cupons_painel(texto: str, item: dict) -> str:
             return any(len(p) >= 4 and p in letras for p in re.findall(r"[A-Z]{4,}", nome))
         cabe = sorted([c for c in ativos if vale(c)], key=lambda c: -(float(re.sub(r"\D+", "", str(c.get("desconto") or "")) or 0)))
         if cabe:
-            c = cabe[0]
-            antes.append(f"🏷️ Use o cupom: *{c['codigo']}*" + (f" ({c['desconto']})" if c.get("desconto") else ""))
+            # igual aos grandes grupos: "🎟️ Cupom: *VERAO20*" (ou "*NATAL* ou *DEZEMBRO*" quando valem dois)
+            cods = list(dict.fromkeys(str(c["codigo"]).upper() for c in cabe))[:2]
+            antes.append("🎟️ Cupom: " + " ou ".join(f"*{x}*" for x in cods))
     resg = next((c for c in ativos if str(c["codigo"]).upper() == "RESGATAR" and str(c.get("link", "")).startswith("https://")), None)
     if resg and resg["link"] not in texto:
         depois.append(f"🏷️ *RESGATE OS CUPONS:* {resg['link']}")
     if not antes and not depois:
         return texto
     linhas = texto.split("\n")
-    i = next((k for k, l in enumerate(linhas) if l.startswith("🛒")), None)
-    if i is None:
-        return texto + "\n\n" + "\n".join(antes + depois)
-    if depois:
-        linhas[i + 1:i + 1] = depois
     if antes:
-        linhas[i:i] = antes + [""]
+        # logo abaixo do preço (e das linhas coladas nele: menor preço, brinde, promo, cupom da página)
+        p = next((k for k, l in enumerate(linhas) if "Por" in l and "R$" in l), None)
+        if p is None:
+            p = next((k for k, l in enumerate(linhas) if l.startswith("🛒")), len(linhas)) - 1
+        while p + 1 < len(linhas) and linhas[p + 1].strip() and not linhas[p + 1].startswith("🛒"):
+            p += 1
+        linhas[p + 1:p + 1] = antes
+    if depois:
+        i = next((k for k, l in enumerate(linhas) if l.startswith("🛒")), None)
+        if i is None:
+            linhas += [""] + depois
+        else:
+            linhas[i + 1:i + 1] = depois
     return "\n".join(linhas)
 
 
