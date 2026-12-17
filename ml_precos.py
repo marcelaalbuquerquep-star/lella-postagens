@@ -38,7 +38,7 @@ def conferir_shopee(precos: dict, agora) -> int:
     ids = list(dict.fromkeys(k for k in itens if k.startswith("shopee-") and k[7:].isdigit()))
 
     def um(pid):
-        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin priceDiscountRate } } }" % int(pid[7:])
+        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin priceMax priceDiscountRate } } }" % int(pid[7:])
         try:
             return pid, shopee._chamar({"query": q}, tentativas=2)["productOfferV2"]["nodes"]
         except Exception as e:
@@ -50,7 +50,7 @@ def conferir_shopee(precos: dict, agora) -> int:
         for pid, nos in ex.map(um, ids):
             if nos is None:
                 continue
-            if not nos:
+            if not nos or shopee.varia_preco(nos[0]):   # sumiu, ou tem opções com preços diferentes (preço enganaria)
                 precos[pid] = {"sumiu": True, "conferido_em": agora.isoformat()}; n += 1
             elif nos[0].get("priceMin"):
                 precos[pid] = {"preco": round(float(nos[0]["priceMin"]), 2), "preco_original": None,

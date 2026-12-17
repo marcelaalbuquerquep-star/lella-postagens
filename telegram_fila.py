@@ -94,13 +94,16 @@ def preco_shopee_agora(item: dict) -> bool:
     agora = datetime.now(timezone.utc)
     try:
         from lojas import shopee
-        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin priceDiscountRate offerLink } } }" % int(pid[7:])
+        q = "{ productOfferV2(itemId: %s, limit: 1) { nodes { priceMin priceMax priceDiscountRate offerLink } } }" % int(pid[7:])
         nos = shopee._chamar({"query": q}, tentativas=3)["productOfferV2"]["nodes"]
     except Exception as e:
         print(f"  (Shopee não respondeu o preço de {pid} agora, não postei: {str(e)[:60]})")
         return False
     if not nos or not nos[0].get("priceMin"):
         print(f"  (Shopee: {pid} não está mais à venda, não postei)")
+        return False
+    if shopee.varia_preco(nos[0]):
+        print(f"  (Shopee: {pid} tem opções com preços diferentes (ex.: 1 unidade ou o kit), não postei)")
         return False
     novo = round(float(nos[0]["priceMin"]), 2)
     t = str(item.get("legenda") or "")

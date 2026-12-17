@@ -20,7 +20,7 @@ QUERY = """
 query ($keyword: String, $page: Int, $limit: Int, $sortType: Int) {
   productOfferV2(keyword: $keyword, page: $page, limit: $limit, sortType: $sortType) {
     nodes {
-      itemId productName priceMin priceDiscountRate sales ratingStar
+      itemId productName priceMin priceMax priceDiscountRate sales ratingStar
       imageUrl shopName shopType commissionRate offerLink
     }
     pageInfo { hasNextPage }
@@ -63,6 +63,15 @@ def _chamar_uma_vez(payload: dict) -> dict:
     return resp["data"]
 
 
+def varia_preco(n: dict) -> bool:
+    """Anúncio com opções de preços diferentes (ex.: 1 sérum ou o kit com 2): o priceMin é o da opção mais barata,
+    mas o nome e a foto mostram o kit. Esse não dá pra postar sem enganar."""
+    try:
+        return float(n.get("priceMax") or 0) > float(n["priceMin"]) * 1.15
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _promo(nome: str) -> str:
     try:
         from legenda import promo_extra
@@ -91,7 +100,7 @@ def _converter(n: dict) -> Produto:
         loja_nome=n.get("shopName") or "",
         selo=selo,
         comissao_pct=float(n.get("commissionRate") or 0) * 100,
-        extras={"promo_extra": _promo(n["productName"])},
+        extras={"promo_extra": _promo(n["productName"]), "varia_preco": varia_preco(n)},
     )
 
 

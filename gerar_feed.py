@@ -103,6 +103,8 @@ def buscar_novas(cfg, hist, n: int, ml_produtos=None) -> list[dict]:
             hist.registrar_preco(p)
             if (p.loja, p.id) in ids:
                 continue
+            if p.extras.get("varia_preco"):   # opções com preços diferentes: o preço não seria o do kit da foto
+                continue
             if decor:  # decoração de Natal: loja com selo, nota boa, sem exigir desconto
                 if legenda.categoria(p.nome) != "natal" or filtros.motivo_reprovacao(p, cfg_decor, hist):
                     continue
