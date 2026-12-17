@@ -4,6 +4,7 @@
 // A sessão fica criptografada em ../wa_auth.enc (chave tirada de um segredo que já existe).
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, prepareWAMessageMedia } from "baileys";
 import pino from "pino";
+import sharp from "sharp";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -113,6 +114,17 @@ async function parear(numero) {
   guardarSessao();
 }
 
+/* Todas as fotos do mesmo tamanho: quadrado 1080x1080, produto centralizado em fundo branco (senão uns posts saem maiores e outros menores) */
+async function padronizar(item) {
+  const arq = path.join(LOTE, item.foto);
+  let img = sharp(fs.readFileSync(arq)).rotate();
+  try { img = sharp(await img.flatten({ background: "#ffffff" }).trim({ threshold: 12 }).toBuffer()); } catch {}
+  const quadrado = await img.resize(960, 960, { fit: "contain", background: "#ffffff" })
+    .extend({ top: 60, bottom: 60, left: 60, right: 60, background: "#ffffff" })
+    .flatten({ background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer();
+  fs.writeFileSync(arq, quadrado);
+}
+
 /* Post no formato "cartão": foto grande + nome do produto em cima, texto embaixo (a prévia do link, feita com a nossa foto) */
 async function cartao(sock, item) {
   const link = (item.texto.match(/https?:\/\/\S+/) || [])[0];
@@ -149,6 +161,7 @@ async function postar() {
     try {
       await sock.sendPresenceUpdate("composing", alvo.id).catch(() => {});
       await espera(2000 + Math.random() * 2000);
+      if (item.foto) await padronizar(item).catch(e => console.log("  (foto não padronizou: " + String(e?.message || e).slice(0, 60) + ")"));
       const msg = (item.foto && await cartao(sock, item).catch(e => { console.log("  (cartão não deu, vai foto+texto: " + String(e?.message || e).slice(0, 60) + ")"); return null; }))
         || (item.foto ? { image: fs.readFileSync(path.join(LOTE, item.foto)), caption: item.texto } : { text: item.texto });
       const m = await sock.sendMessage(alvo.id, msg);
