@@ -524,10 +524,10 @@ def frente(fix: list, escolhidos: list) -> list:
 
 
 
-# Coisa que não é beleza (ferramenta, casa, carro...) nunca vai pro grupo, mesmo se estiver nos aprovados
+# Coisa fora do nicho (ferramenta, carro, pet, eletrônico...). Cozinha e cama, mesa e banho podem ir. nunca vai pro grupo, mesmo se estiver nos aprovados
 FORA_DO_NICHO = ("parafusadeira", "furadeira", "ferramenta", "limpeza pesada", "chave de fenda", "martelo",
-                 "alicate", "serra ", "broca", "automotiv", "carro", "moto ", "pneu", "pia ", "vaso sanitario",
-                 "vaso sanitário", "rodo", "vassoura", "mop", "panela", "frigideira", "churrasq", "pet ", "cachorro",
+                 "alicate", "serra ", "broca", "automotiv", "carro", "moto ", "pneu", "vaso sanitario",
+                 "vaso sanitário", "rodo", "vassoura", "mop", "pet ", "cachorro",
                  "gato ", "racao", "ração", "aquario", "aquário", "tomada", "lampada", "lâmpada", "cabo usb",
                  "carregador", "fone de ouvido", "capinha", "celular", "notebook", "teclado", "mouse")
 
