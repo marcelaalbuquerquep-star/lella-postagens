@@ -39,7 +39,7 @@ jobs:
         run: |
           git config user.name "robo-lella"
           git config user.email "robo-lella@users.noreply.github.com"
-          git add -A fila_telegram fila_whatsapp telegram_enviados.json entrada .whatsapp_espelho.json
+          for f in fila_telegram fila_whatsapp telegram_enviados.json entrada .whatsapp_espelho.json; do [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1 && git add -A "$f"; done; true
           git diff --cached --quiet && exit 0
           git commit -qm "Robô: aprovados do painel na fila [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep $((i*3)); done

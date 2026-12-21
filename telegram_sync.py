@@ -189,8 +189,8 @@ def ml_conferidos(ofertas: list) -> None:
     n = 0
     for o in ofertas:
         pr = precos.get(o.get("id"))
-        if pr and o.get("preco") and abs(pr["preco"] - o["preco"]) < 0.01 and str(pr["conferido_em"]) > str(o.get("preco_conferido_em") or ""):
-            o["preco_conferido_em"] = pr["conferido_em"]; n += 1
+        if isinstance(pr, dict) and pr.get("preco") and o.get("preco") and abs(pr["preco"] - o["preco"]) < 0.01 and str(pr.get("conferido_em") or "") > str(o.get("preco_conferido_em") or ""):
+            o["preco_conferido_em"] = pr.get("conferido_em"); n += 1
     print(f"Mercado Livre com preço confirmado nas lojas oficiais: {n}")
 
 

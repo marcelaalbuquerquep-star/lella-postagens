@@ -64,6 +64,6 @@ jobs:
         run: |
           git config user.name "robo-lella"
           git config user.email "robo-lella@users.noreply.github.com"
-          git add -A fila_telegram fila_whatsapp .whatsapp_espelho.json .telegram_ultimo .telegram_tipos.json .telegram_historico.json telegram_enviados.json
+          for f in fila_telegram fila_whatsapp .whatsapp_espelho.json .telegram_ultimo .telegram_tipos.json .telegram_historico.json telegram_enviados.json; do [ -e "$f" ] || git ls-files --error-unmatch "$f" >/dev/null 2>&1 && git add -A "$f"; done; true
           git commit -qm "Telegram: postou da fila [skip ci]" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && exit 0; sleep $((i * 3)); done
