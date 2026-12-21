@@ -214,6 +214,10 @@ def main():
     if guardar_cupons(ofertas):
         print("Cupons do painel atualizados.")
     print(f"Entraram na fila: {enfileirar([o for o in ofertas if not o.get('tipo_doc')])}")
+    try:   # a fila do WhatsApp sai da mesma fila (antes só o botão do painel copiava)
+        import telegram_fila; telegram_fila.espelhar_whatsapp()
+    except Exception as e:
+        print(f"  (não copiou pra fila do WhatsApp: {str(e)[:80]})")
 
 
 if __name__ == "__main__":
