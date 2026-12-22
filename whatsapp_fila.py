@@ -190,7 +190,7 @@ def eh_kit(item: dict) -> bool:
 
 
 def reciclar(hist: dict, ja: set) -> list:
-    """Aprovados que já foram postados no WhatsApp há mais de 5 dias (mesmo preço: 7 dias) e continuam aprovados."""
+    """Aprovados que já foram postados no WhatsApp há mais de 15 dias  e continuam aprovados."""
     try:
         dados = json.loads((RAIZ / "fila_telegram" / "_atual.json").read_text())
     except Exception:
@@ -200,7 +200,7 @@ def reciclar(hist: dict, ja: set) -> list:
     pares, _ = aplicar_atual(pares)
     pares = [p for p in pares if not velho(p[1])]
     pares = sem_repeticao(pares, hist, "whatsapp")
-    print(f"Fila curta: {len(pares)} aprovados antigos podem voltar (mais de 5 dias sem postar no WhatsApp)")
+    print(f"Fila curta: {len(pares)} aprovados antigos podem voltar (mais de 15 dias sem postar no WhatsApp)")
     return pares
 
 
@@ -252,7 +252,7 @@ def do_painel(hist) -> tuple[list, set]:
     """A lista que ela montou na aba Próximos posts para ESTE post, na ordem do painel.
     'proximo' = vai no próximo post; '12'/'17'/'20' = vai nesse horário (marcado depois do horário de hoje = é pra amanhã).
     Escolha do painel não passa pelos filtros de categoria/marca/parecido (o painel já cuidou disso):
-    só fica de fora o que já saiu no WhatsApp nos últimos 5 dias, preço velho ou sem promoção.
+    só fica de fora o que já saiu no WhatsApp nos últimos 15 dias, preço velho ou sem promoção.
     Devolve (pares deste post, ids reservados para outros posts)."""
     try:
         dados = json.loads((RAIZ / "fila_telegram" / "_atual.json").read_text())
@@ -283,7 +283,7 @@ def do_painel(hist) -> tuple[list, set]:
     pares = [(None, {"id": k, **a, "loja": a.get("loja") or k.split("-")[0]}) for _, _, k, a in deste]
     pares, _ = aplicar_atual(pares)
     pares = [p for p in pares if not velho(p[1])]
-    lim = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    lim = (datetime.now(timezone.utc) - timedelta(days=15)).isoformat()
     nomes = hist.get("nomes", {})
     ja = {nome_chave_base(k) for k, v in nomes.items() if v >= lim}
     ok, vistos = [], set()
@@ -310,14 +310,14 @@ def preparar(quantas: int):
     unicos = {id(it) for _, it in sem_repeticao(validos, hist, "whatsapp")}
     vencidos = {it.get("id") for _, it in todos if id(it) in nao_aprovados or velho(it) or id(it) not in unicos}
     if vencidos:
-        print(f"Saiu da fila (não está mais nos Aprovados, preço velho do Mercado Livre ou já postado nos últimos 5 dias): {len(vencidos)}")
+        print(f"Saiu da fila (não está mais nos Aprovados, preço velho do Mercado Livre ou já postado nos últimos 15 dias): {len(vencidos)}")
         gravar(conteudo, vencidos)
         conteudo, todos = ler()
         todos, _ = aplicar_atual(todos)     # texto e preço de agora
         todos = sem_repeticao(todos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
     else:
         todos = sem_repeticao(validos, hist, "whatsapp")   # marca o que nunca foi postado (vai primeiro)
-    if len(todos) < quantas:   # fila curta: aprovados antigos voltam (5 dias sem postar no WhatsApp, preço conferido na hora)
+    if len(todos) < quantas:   # fila curta: aprovados antigos voltam (15 dias sem postar no WhatsApp, preço conferido na hora)
         todos = list(todos) + reciclar(hist, {it.get("id") for _, it in todos})
     painel, reservados = do_painel(hist)
     ids_painel = {it["id"] for _, it in painel}
@@ -396,7 +396,7 @@ def confirmar():
 
 def gravar_postados(hist=None):
     """whatsapp_postados.js: o que saiu no WhatsApp nos últimos 7 dias (nome do produto -> quando), pro painel
-    não oferecer na aba Próximos posts o que já saiu (regra dos 5 dias). Sem dado pessoal: só nome de produto e data."""
+    não oferecer na aba Próximos posts o que já saiu (regra dos 15 dias). Sem dado pessoal: só nome de produto e data."""
     hist = hist or historico(HIST)
     lim = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     nomes = {}

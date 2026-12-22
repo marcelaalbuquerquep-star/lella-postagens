@@ -308,8 +308,8 @@ def historico(arq: Path) -> dict:
     return h
 
 
-DIAS_MESMO_PRODUTO = 5    # o mesmo produto (qualquer preço) só volta no MESMO canal depois de 5 dias
-DIAS_MESMO_PRECO = 7      # o mesmo produto com o MESMO preço: 7 dias
+DIAS_MESMO_PRODUTO = 15   # o mesmo produto (qualquer preço) só volta no MESMO canal depois de 15 dias
+DIAS_MESMO_PRECO = 15     # o mesmo produto com o MESMO preço: 15 dias
 
 
 def _nome(k: str) -> str:
@@ -329,7 +329,7 @@ def _ja_postados(dias: int) -> set:
 
 def sem_repeticao(todos: list, hist: dict, canal: str = "") -> list:
     """Tira da escolha o que já foi postado (pelo robô OU por você pelo painel):
-    o mesmo produto no mesmo canal nos últimos 5 dias (qualquer preço), o mesmo produto e preço em 7 dias,
+    o mesmo produto no mesmo canal nos últimos 15 dias (qualquer preço),
     e repetidos dentro da fila. Marca como "novo" o que nunca foi postado em canal nenhum (vai primeiro)."""
     from datetime import datetime, timedelta, timezone
     agora = datetime.now(timezone.utc)
@@ -340,6 +340,8 @@ def sem_repeticao(todos: list, hist: dict, canal: str = "") -> list:
     ja_prod = {_nome(k) for k, v in nomes.items() if v >= lim_prod}
     ja_pal = [palavras(n) for n in ja_prod]          # pra pegar o MESMO produto com outro nome/anúncio
     alguma_vez = _ja_postados(30)
+    lim_dia = (agora - timedelta(hours=36)).isoformat()   # marca/linha que saiu há pouco vai pro fim da fila
+    recentes = {" ".join(_nome(k).split()[:2]) for k, v in nomes.items() if v >= lim_dia}
     vistos, vistos_pal, out = set(), [], []
     for par in todos:
         it = par[1]; k = nome_chave(it); n = _nome(k)
@@ -351,6 +353,7 @@ def sem_repeticao(todos: list, hist: dict, canal: str = "") -> list:
         if any(parecido(p, q) for q in ja_pal) or any(parecido(p, q) for q in vistos_pal):
             continue
         it["_novo"] = n not in alguma_vez and not any(pos.values() if isinstance(pos, dict) else [])
+        it["_recente"] = " ".join(n.split()[:2]) in recentes
         vistos.add(n); vistos_pal.append(p); out.append(par)
     return out
 
@@ -554,6 +557,7 @@ def escolher(todos: list, quantas: int, ultimos: list) -> list:
     novos = [p for p in todos if p[1].get("_novo")]; velhos = [p for p in todos if not p[1].get("_novo")]
     random.shuffle(novos); random.shuffle(velhos)
     sorteio = novos + velhos          # o que nunca foi postado vai primeiro
+    sorteio = [p for p in sorteio if not p[1].get("_recente")] + [p for p in sorteio if p[1].get("_recente")]   # marca/linha postada nas últimas 36h só se faltar
     escolhidos, usados, marcas = [], set(), set()
     for evitar in (set(ultimos), set()):          # 1ª volta evita os tipos da última leva
         for par in sorteio:
@@ -629,7 +633,7 @@ def main():
     hist = historico(HIST)
     repetidos = {id(it) for _, it in todos} - {id(it) for _, it in sem_repeticao(todos, hist, "telegram")}
     if repetidos:
-        print(f"Já postados (mesmo produto nos últimos 5 dias, por você ou pelo robô) ou duplicados: {len(repetidos)} saem da fila")
+        print(f"Já postados (mesmo produto nos últimos 15 dias, por você ou pelo robô) ou duplicados: {len(repetidos)} saem da fila")
         tirar |= repetidos
     todos = [(a, it) for a, it in todos if id(it) not in repetidos]
     escolhidos = frente(escolhidos_agora(todos), escolher(todos, quantas * 4, ultimos))   # sobra pra trocar os que não têm foto
