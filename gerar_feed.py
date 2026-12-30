@@ -105,6 +105,8 @@ def buscar_novas(cfg, hist, n: int, ml_produtos=None) -> list[dict]:
                 continue
             if p.extras.get("varia_preco"):   # opções com preços diferentes: o preço não seria o do kit da foto
                 continue
+            if not legenda.epoca_natal() and (legenda.categoria(p.nome) == "natal" or re.search(r"\bnatal(?!ia)|natalin", p.nome.lower())):
+                continue   # passou o Natal: nada de decoração ou kit de Natal
             if decor:  # decoração de Natal: loja com selo, nota boa, sem exigir desconto
                 if legenda.categoria(p.nome) != "natal" or filtros.motivo_reprovacao(p, cfg_decor, hist):
                     continue

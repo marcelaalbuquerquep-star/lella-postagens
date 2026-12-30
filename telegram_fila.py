@@ -385,6 +385,9 @@ def variar_frase(texto: str, hist: dict) -> str:
     linhas = texto.split("\n")
     if not linhas:
         return texto
+    from legenda import epoca_natal
+    if not epoca_natal():   # passou o Natal: some frase/aviso de Natal (o nome do produto fica)
+        linhas = linhas[:1] + [l for l in linhas[1:] if l.strip().startswith(("🛍", "✅")) or not re.search(r"\bnatal|🎄|🎅", l, re.I)]
     if linhas[0].strip().startswith("🛍"):          # post sem frase de abertura: ganha uma
         linhas = ["", ""] + linhas
     elif len(linhas[0]) > 80:
@@ -537,6 +540,9 @@ FORA_DO_NICHO = ("parafusadeira", "furadeira", "ferramenta", "limpeza pesada", "
 def fora_do_nicho(item: dict) -> bool:
     m = re.search(r"🛍️?\s*(?:<b>|\*)?([^\n<*]+)", item.get("legenda", ""))
     nome = f" {(m.group(1) if m else item.get('legenda', '')).lower()} "
+    from legenda import categoria, epoca_natal
+    if not epoca_natal() and (categoria(nome.strip()) == "natal" or re.search(r"\bnatal(?!ia)|natalin", nome)):
+        return True   # decoração e kit de Natal só na época do Natal
     return any(re.search(r"(?<!\w)" + re.escape(t.strip()) + (r"(?!\w)" if t.endswith(" ") else ""), nome) for t in FORA_DO_NICHO)
 
 def marca_de(item: dict) -> str:
